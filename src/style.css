@@ -545,11 +545,11 @@ body:not(.nerd) .grid.cols-2 > .span-when-short { grid-column: 1 / -1; }
    ============================================================================= */
 :root {
   --ink: #17151f;
-  --sun: #ffd23f; --mint: #3ddc97; --pink: #ff7ab6; --sky: #4cc9f0;
-  --page: #16131f; --surface-1: #211d2d; --surface-2: #2c2740;
-  --border: rgba(255, 255, 255, 0.14);
-  --line: #3d3556;      /* card outline */
-  --hard: #07060b;      /* offset shadow */
+  --sun: #ff7433;       /* highlight fill (selected tab, primary button, stickers); text on it is --ink */
+  --page: #131316; --surface-1: #1d1d21; --surface-2: #27272d;
+  --border: rgba(255, 255, 255, 0.13);
+  --line: #36363e;      /* card outline */
+  --hard: #050506;      /* offset shadow */
   --accent: #ff6a1f;
   --radius: 18px;
   --display: 'Archivo Variable', system-ui, sans-serif;
@@ -557,7 +557,7 @@ body:not(.nerd) .grid.cols-2 > .span-when-short { grid-column: 1 / -1; }
 }
 @media (prefers-color-scheme: light) {
   :root:where(:not([data-theme='dark'])) {
-    --page: #f4f0ff; --surface-1: #ffffff; --surface-2: #f0ebfb;
+    --page: #eeeef0; --surface-1: #ffffff; --surface-2: #f2f2f4;
     --border: rgba(23, 21, 31, 0.14);
     --line: var(--ink); --hard: var(--ink);
     --accent: #ea560f;
@@ -578,11 +578,6 @@ dialog { box-shadow: 6px 6px 0 var(--hard); }
 .topbar { border-bottom: 2px solid var(--line); }
 
 /* the stat tiles each get their own colour */
-.tiles .tile { --pop: var(--sun); background: color-mix(in srgb, var(--pop) 30%, var(--surface-1)); }
-.tiles .tile:nth-child(2) { --pop: var(--mint); }
-.tiles .tile:nth-child(3) { --pop: var(--pink); }
-.tiles .tile:nth-child(4) { --pop: var(--sky); }
-.tiles .tile:nth-child(5) { --pop: var(--accent); }
 .tile .label { font-weight: 700; color: var(--text-primary); opacity: 0.78; }
 .tile .value { font-family: var(--display); font-variation-settings: 'wdth' 112; font-weight: 800; font-size: 1.9rem; }
 .tile .delta { color: var(--text-primary); opacity: 0.78; }
@@ -613,7 +608,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 
 /* the next race's countdown is a little sticker */
 .race-count { border-right: 0; padding: 12px 18px 10px; margin-right: 6px; background: var(--sun); color: var(--ink);
-  border: 2px solid var(--ink); border-radius: 16px; box-shadow: 3px 3px 0 var(--ink); transform: rotate(-3deg); align-items: center; }
+  border: 2px solid var(--ink); border-radius: 16px; box-shadow: 3px 3px 0 var(--ink); transform: rotate(-2deg); align-items: center; }
 .race-num { color: var(--ink); }
 .race-unit { color: var(--ink); font-weight: 700; opacity: 0.8; }
 @media (max-width: 760px) { .race-count { padding: 10px 14px 8px; } }
@@ -622,10 +617,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .rv-big, .rv-stats b { font-family: var(--display); font-variation-settings: 'wdth' 112; }
 .rv-kicker { text-transform: none; letter-spacing: 0; font-size: 0.95rem; }
 
-/* front page: a bright yellow track instead of a night sky */
-.lp { --night: var(--sun); --glow: #ff5a1f; --glow-2: var(--ink); --ink-on-night: var(--ink); --muted-on-night: rgba(23, 21, 31, 0.78); }
+/* front page: an orange hero with the routes drawn in ink */
+.lp { --night: var(--sun); --glow: var(--ink); --glow-2: var(--ink); --ink-on-night: var(--ink); --muted-on-night: rgba(23, 21, 31, 0.78); }
 .lp-hero { background: var(--sun); border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); }
-.lp-map path { mix-blend-mode: multiply; stroke-opacity: 0.55; stroke-width: 1.6; }
+.lp-map path { mix-blend-mode: normal; stroke-opacity: 0.3; stroke-width: 1.5; }
 .lp-hero::after { background: linear-gradient(to top, var(--sun) 12%, color-mix(in srgb, var(--sun) 75%, transparent) 45%, transparent 78%); }
 .lp-title { color: var(--ink); font-variation-settings: 'wdth' 125; }
 .lp-google { border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); transition: transform 0.08s, box-shadow 0.08s; }
@@ -641,10 +636,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 /* ---- year in review: fun facts ---- */
 .rv-facts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
 .rv-fact { display: flex; flex-direction: column; gap: 6px; }
-.rv-fact:nth-child(4n + 1) { background: color-mix(in srgb, var(--sun) 22%, var(--surface-1)); }
-.rv-fact:nth-child(4n + 2) { background: color-mix(in srgb, var(--mint) 22%, var(--surface-1)); }
-.rv-fact:nth-child(4n + 3) { background: color-mix(in srgb, var(--pink) 22%, var(--surface-1)); }
-.rv-fact:nth-child(4n + 4) { background: color-mix(in srgb, var(--sky) 22%, var(--surface-1)); }
 .rv-fact-ico { font-size: 2rem; line-height: 1; }
 .rv-fact-val { font-weight: 700; }
 .rv-fact-val b { font-family: var(--display); font-variation-settings: 'wdth' 112; font-weight: 800; font-size: 1.7rem; margin-right: 2px; }
