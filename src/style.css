@@ -671,3 +671,22 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 /* map credits: required, but kept small */
 .leaflet-control-attribution { font-size: 10px !important; line-height: 1.3; max-width: 70vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .leaflet-control-attribution:hover, .leaflet-control-attribution:focus-within { white-space: normal; }
+
+/* ---- about ---- */
+.about { display: flex; flex-direction: column; gap: 24px; max-width: 680px; margin: 0 auto; }
+.about .page-head { margin-bottom: 0; }
+.about-note { position: relative; padding: 32px 36px; font-size: 1.15rem; line-height: 1.6; }
+.about-note p { margin: 0 0 14px; }
+.about-hi { font-family: var(--display); font-variation-settings: 'wdth' 112; font-weight: 800; font-size: 1.8rem; }
+.about-wave { position: absolute; top: -22px; right: 28px; width: 56px; height: 56px; display: grid; place-items: center; font-size: 1.8rem;
+  background: var(--sun); border: 2px solid var(--ink); border-radius: 50%; box-shadow: 3px 3px 0 var(--ink); transform: rotate(8deg); }
+.about-sign { margin: 22px 0 0 !important; font-weight: 800; }
+.about-sign::before { content: '– '; }
+.about-more p { margin: 0 0 6px; }
+@media (max-width: 720px) { .about-note { padding: 26px 22px; font-size: 1.05rem; } }
+@media (max-width: 720px) {
+  .brand span { white-space: nowrap; font-size: 1rem; }
+  #nav a { font-size: clamp(0.6rem, 2.75vw, 0.68rem); padding-left: 0; padding-right: 0; letter-spacing: -0.01em; }
+}
+@media (max-width: 380px) { .topbar { gap: 12px; padding: 0 14px; } .brand svg { width: 20px; } }
+@media (max-width: 380px) { #sync-status [data-act=exit-demo] { display: none; } }
