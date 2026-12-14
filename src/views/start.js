@@ -41,7 +41,7 @@ export function render(el) {
                   <button class="btn" data-act="device">Continue without an account</button>
                 </div>
               </div>
-              <p class="muted small">Either way, your Strava file is read inside your browser and never uploaded to this site. Just looking? <button class="link" data-act="demo">See a demo with made-up data</button>.</p>
+              <p class="muted small">Either way, your Strava file is read inside your browser and never uploaded to this site. Just looking? <button class="link" data-act="demo">See a demo with made-up data</button>. <a href="privacy.html">Privacy policy</a></p>
             </section>`}
       <p id="g-status" class="small" role="status"></p>
 
