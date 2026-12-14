@@ -81,6 +81,7 @@ export function render(el) {
   }
 
   const map = L.map(el.querySelector('#map'), { preferCanvas: true, zoomControl: false, worldCopyJump: true }).setView([20, 0], 2);
+  map.attributionControl.setPrefix(false); // keep the map credits, drop the extra "Leaflet" link
   L.control.zoom({ position: 'topright' }).addTo(map);
 
   // ---- base map with automatic fallback ------------------------------------
