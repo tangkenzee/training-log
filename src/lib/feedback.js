@@ -11,7 +11,10 @@ const median = (xs) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 const pct = (x) => `${Math.round(Math.abs(x) * 100)}%`;
-const PRIORITY = { pr: 0, warn: 1, good: 2, info: 3 };
+const PRIORITY = { pr: 0, warn: 1, good: 2, info: 3, summary: 4 };
+
+/** GPS glitches (e.g. 1 km in 2 min) would poison pace stats: ignore runs faster than 2:30/km. */
+export const plausibleRun = (a) => a.distance > 0 && a.moving_time > 0 && a.distance / a.moving_time < 6.7;
 
 export const PR_DISTANCES = [
   { km: 5, label: '5K' },
@@ -33,20 +36,26 @@ export function generateFeedback(act, all, plans = []) {
   const items = [];
   const add = (kind, title, text) => items.push({ kind, title, text });
 
-  if (isRun(act) && act.distance > 0) runRules(act, prior, plans, day, add);
+  if (isRun(act) && act.distance > 0 && !plausibleRun(act)) {
+    add('info', 'Check this recording', `${fmtKm(act.distance)} in ${fmtDuration(act.moving_time)} is faster than humanly possible, probably a GPS glitch. It's left out of pace stats and records.`);
+  } else if (isRun(act) && act.distance > 0) runRules(act, prior, plans, day, add);
   else otherRules(act, prior, plans, day, add);
 
   consistencyRules(act, prior, day, add);
 
   items.sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind]);
-  const headline = items.length
+  const headline = items.length && items[0].kind !== 'summary'
     ? items[0].title
+    : items.length && isRun(act)
+    ? `${fmtKm(act.distance)} run at ${fmtPace(paceOf(act))}`
+    : items.length
+    ? `${typeOf(act)}: ${fmtDuration(act.moving_time)}`
     : `${typeOf(act)} logged: ${act.distance ? fmtKm(act.distance) + ' in ' : ''}${fmtDuration(act.moving_time)}`;
   return { headline, items, generated_at: new Date().toISOString() };
 }
 
 function runRules(act, prior, plans, day, add) {
-  const runs = prior.filter(isRun).filter((a) => a.distance > 0);
+  const runs = prior.filter(isRun).filter(plausibleRun);
   const km = act.distance / 1000;
   const pace = paceOf(act);
   const recent = runs.filter((a) => daysBetween(localDate(a), day) <= 90);
@@ -123,17 +132,41 @@ function runRules(act, prior, plans, day, add) {
   }
 
   // --- Training load (acute:chronic) ---------------------------------------
-  const window = (days) => runs.filter((a) => daysBetween(localDate(a), day) < days).reduce((s, a) => s + a.distance, 0) + act.distance;
-  const acute = window(7), chronic = window(28) / 4;
-  if (chronic >= 8000 && runs.some((a) => daysBetween(localDate(a), day) >= 28)) {
-    const ratio = acute / chronic;
-    if (ratio > 1.5) add('warn', 'Mileage spike', `${fmtKm(acute)} in the last 7 days is ${ratio.toFixed(1)}× your 4-week average (${fmtKm(chronic)}/week). Big jumps raise injury risk. Consider an easier few days.`);
-    else if (ratio > 1.3) add('info', 'Volume climbing', `7-day total ${fmtKm(acute)} is ${pct(ratio - 1)} above your 4-week average. Keep an eye on niggles.`);
+  // Only flag a meaningful jump (>10 km above normal), and only when first crossing the
+  // threshold, so a big week doesn't repeat the same warning on every run.
+  const load = (refDay, extra) => {
+    const sum = (days) => runs.filter((a) => { const g = daysBetween(localDate(a), refDay); return g >= 0 && g < days; }).reduce((s, a) => s + a.distance, 0) + extra;
+    const acute = sum(7), chronic = sum(28) / 4;
+    return { acute, chronic, ratio: chronic ? acute / chronic : 0 };
+  };
+  const nowL = load(day, act.distance);
+  const prevRun = runs.filter((a) => localDate(a) <= day && a.start_date < act.start_date).at(-1);
+  const prevL = prevRun ? load(localDate(prevRun), 0) : { ratio: 0 };
+  const hasBase = runs.some((a) => daysBetween(localDate(a), day) >= 28);
+  if (hasBase && nowL.chronic >= 8000 && nowL.acute - nowL.chronic >= 10000) {
+    if (nowL.ratio > 1.5 && prevL.ratio <= 1.5) add('warn', 'Mileage spike', `${fmtKm(nowL.acute)} in the last 7 days is ${nowL.ratio.toFixed(1)}× your 4-week average (${fmtKm(nowL.chronic)}/week). Big jumps raise injury risk. Consider an easier few days.`);
+    else if (nowL.ratio > 1.3 && prevL.ratio <= 1.3) add('info', 'Volume climbing', `7-day total ${fmtKm(nowL.acute)} is ${pct(nowL.ratio - 1)} above your 4-week average. Keep an eye on niggles.`);
   }
+
+  // --- Always: a short summary so every run gets feedback --------------------
+  const weekRuns = runs.filter((a) => { const g = daysBetween(localDate(a), day); return g >= 0 && g < 7; });
+  const weekKm = (weekRuns.reduce((s, a) => s + a.distance, 0) + act.distance) / 1000;
+  const parts = [`${fmtKm(act.distance)} at ${fmtPace(pace)}`];
+  if (similar.length >= 3) {
+    const ref = median(similar.map(paceOf));
+    const d = Math.round(pace - ref);
+    parts.push(Math.abs(d) <= 5 ? `right on your typical pace for this distance (${fmtPace(ref)})` : `${Math.abs(d)} s/km ${d < 0 ? 'faster' : 'slower'} than your typical ${fmtPace(ref)} for this distance`);
+  }
+  parts.push(`${weekKm.toFixed(1)} km over ${weekRuns.length + 1} run${weekRuns.length ? 's' : ''} in the last 7 days${hasBase ? ` (4-week average ${(nowL.chronic / 1000).toFixed(1)} km/week)` : ''}`);
+  add('summary', 'Summary', parts.join(' · ') + '.');
 }
 
 function otherRules(act, prior, plans, day, add) {
   const same = prior.filter((a) => groupOf(a) === groupOf(act) && daysBetween(localDate(a), day) <= 180);
+  const year = day.slice(0, 4);
+  const nYear = prior.filter((a) => typeOf(a) === typeOf(act) && localDate(a).startsWith(year)).length + 1;
+  const elev = act.total_elevation_gain >= 50 ? `, ${Math.round(act.total_elevation_gain)} m climbing` : '';
+  add('summary', 'Summary', `${act.distance ? fmtKm(act.distance) + ' in ' : ''}${fmtDuration(act.moving_time)}${elev}${act.average_heartrate ? `, average HR ${Math.round(act.average_heartrate)} bpm` : ''}. ${typeOf(act)} #${nYear} of ${year}.`);
   if (same.length >= 3) {
     const ref = median(same.map((a) => a.moving_time));
     if (act.moving_time > ref * 1.5) add('good', `Big ${typeOf(act).toLowerCase()}`, `${fmtDuration(act.moving_time)}, well above your typical ${fmtDuration(ref)}.`);

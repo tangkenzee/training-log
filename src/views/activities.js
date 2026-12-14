@@ -4,8 +4,8 @@ import { localDate } from '../lib/dates.js';
 import { fmtKm, fmtPace, fmtDuration, fmtDate, paceOf, escapeHtml } from '../lib/format.js';
 import { groupOf, typeOf } from '../lib/activity-types.js';
 
-const ICONS = { pr: '★', good: '✓', warn: '!', info: 'i' };
-const KIND_LABEL = { pr: 'Record', good: 'Good', warn: 'Caution', info: 'Note' };
+const ICONS = { pr: '★', good: '✓', warn: '!', info: 'i', summary: '≡' };
+const KIND_LABEL = { pr: 'Record', good: 'Good', warn: 'Caution', info: 'Note', summary: 'Summary' };
 
 export function feedbackHtml(fb) {
   if (!fb?.items?.length) return '<p class="muted small">No feedback for this one.</p>';

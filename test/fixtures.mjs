@@ -2,7 +2,8 @@
 import { gzipSync, strToU8, zipSync } from 'fflate';
 import { FitBaseType, FitEncoder } from 'fit-file-parser/encoder';
 
-const HEADER = 'Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,Elapsed Time,Distance,Max Heart Rate,Relative Effort,Commute,Activity Private Note,Activity Gear,Filename,Athlete Weight,Bike Weight,Elapsed Time,Moving Time,Distance,Max Speed,Average Speed,Elevation Gain,Elevation Loss,Average Heart Rate';
+// Exact column layout of a real Strava export (2026): 104 columns, several names repeated.
+const HEADER = 'Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,Elapsed Time,Distance,Max Heart Rate,Relative Effort,Commute,Activity Private Note,Activity Gear,Filename,Athlete Weight,Bike Weight,Elapsed Time,Moving Time,Distance,Max Speed,Average Speed,Elevation Gain,Elevation Loss,Elevation Low,Elevation High,Max Grade,Average Grade,Average Positive Grade,Average Negative Grade,Max Cadence,Average Cadence,Max Heart Rate,Average Heart Rate,Max Watts,Average Watts,Calories,Max Temperature,Average Temperature,Relative Effort,Total Work,Number of Runs,Uphill Time,Downhill Time,Other Time,Perceived Exertion,Type,Start Time,Weighted Average Power,Power Count,Prefer Perceived Exertion,Perceived Relative Effort,Commute,Total Weight Lifted,From Upload,Grade Adjusted Distance,Weather Observation Time,Weather Condition,Weather Temperature,Apparent Temperature,Dewpoint,Humidity,Weather Pressure,Wind Speed,Wind Gust,Wind Bearing,Precipitation Intensity,Sunrise Time,Sunset Time,Moon Phase,Bike,Gear,Precipitation Probability,Precipitation Type,Cloud Cover,Weather Visibility,UV Index,Weather Ozone,Jump Count,Total Grit,Average Flow,Flagged,Average Elapsed Speed,Dirt Distance,Newly Explored Distance,Newly Explored Dirt Distance,Activity Count,Total Steps,Carbon Saved,Pool Length,Training Load,Intensity,Average Grade Adjusted Pace,Timer Time,Total Cycles,Recovery,With Pet,Competition,Long Run,For a Cause,With Kid,Downhill Distance,Total Sets,Total Reps,Media,Tag';
 
 function track(startMs, n, lat0, lng0) {
   return Array.from({ length: n }, (_, i) => ({ lat: lat0 + i * 0.0001, lng: lng0 + i * 0.00005, t: new Date(startMs + i * 5000).toISOString(), ele: 10 + (i % 20), hr: 140 + (i % 10) }));
@@ -16,12 +17,19 @@ export const tcx = (pts) => `<?xml version="1.0"?><TrainingCenterDatabase><Activ
 
 export function makeArchive() {
   const t1 = Date.UTC(2026, 10, 2, 20, 30, 0), t2 = Date.UTC(2026, 10, 4, 21, 0, 0);
+  const cols = HEADER.split(',');
+  const at = (name, n = 0) => cols.map((c, i) => (c === name ? i : -1)).filter((i) => i >= 0)[n];
+  const row = (f) => {
+    const r = Array(cols.length).fill('');
+    for (const [k, v] of Object.entries(f)) { const [name, n] = k.split('#'); r[at(name, Number(n || 0))] = /[",]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v; }
+    return r.join(',');
+  };
   const csv = [
     HEADER,
-    `111,"Nov 2, 2026, 8:30:00 PM",Morning Run,Run,"Easy, with a ""quote""",1260,5.01,165,40,false,,,activities/111.gpx,,,1260,1200,5012.5,4.1,4.17,35,30,150.5`,
-    `222,"Nov 4, 2026, 9:00:00 PM",Tempo,Run,,1800,6.00,178,80,false,,,activities/222.tcx.gz,,,1800,1750,6000,5.2,3.43,20,20,`,
-    `444,"Nov 6, 2026, 7:00:00 PM",Watch run,Run,,1500,,,,false,,,activities/444.fit.gz,,,,,,,,,,`,
-    `333,"Nov 5, 2026, 6:00:00 AM",Gym,Weight Training,,3600,0,,,false,,,,,,3600,3600,0,,,0,0,`,
+    row({ 'Activity ID': '111', 'Activity Date': 'Nov 2, 2026, 8:30:00 PM', 'Activity Name': 'Morning Run', 'Activity Type': 'Run', 'Activity Description': 'Easy, with a "quote"', 'Elapsed Time': '1260', Distance: '5.01', 'Max Heart Rate': '165.0', Filename: 'activities/111.gpx', 'Elapsed Time#1': '1260.0', 'Moving Time': '1200.0', 'Distance#1': '5012.5', 'Max Speed': '4.1', 'Average Speed': '4.17', 'Elevation Gain': '35.0', 'Average Heart Rate': '150.5' }),
+    row({ 'Activity ID': '222', 'Activity Date': 'Nov 4, 2026, 9:00:00 PM', 'Activity Name': 'Tempo', 'Activity Type': 'Run', 'Elapsed Time': '1800', Distance: '6.00', Filename: 'activities/222.tcx.gz', 'Elapsed Time#1': '1800.0', 'Moving Time': '1750.0', 'Distance#1': '6000.0', 'Elevation Gain': '20.0' }),
+    row({ 'Activity ID': '444', 'Activity Date': 'Nov 6, 2026, 7:00:00 PM', 'Activity Name': 'Watch run', 'Activity Type': 'Run', 'Elapsed Time': '1500', Filename: 'activities/444.fit.gz' }),
+    row({ 'Activity ID': '333', 'Activity Date': 'Nov 5, 2026, 6:00:00 AM', 'Activity Name': 'Gym', 'Activity Type': 'Weight Training', 'Elapsed Time': '3600', Distance: '0.00', 'Elapsed Time#1': '3600.0', 'Moving Time': '3600.0', 'Distance#1': '0.0', 'Elevation Gain': '0.0' }),
   ].join('\n');
   return zipSync({
     'activities.csv': strToU8(csv),

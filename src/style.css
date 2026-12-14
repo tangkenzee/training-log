@@ -138,6 +138,7 @@ details.table-view .scroll { max-height: 260px; overflow: auto; margin-top: 8px;
 .fb.good .ico { background: var(--good); }
 .fb.warn .ico { background: var(--warning); color: #0b0b0b; }
 .fb.info .ico { background: var(--axis); }
+.fb.summary .ico { background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--axis); }
 .fb b { font-weight: 600; }
 .fb p { margin: 1px 0 0; color: var(--text-secondary); font-size: 0.88rem; }
 .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 0.75rem; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); color: var(--text-secondary); white-space: nowrap; }

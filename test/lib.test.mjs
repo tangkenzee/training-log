@@ -60,14 +60,28 @@ test('feedback flags longest run, fastest pace and plan adherence', () => {
   assert.equal(fb.items[0].kind, 'pr');
 });
 
-test('feedback warns on a mileage spike', () => {
+test('mileage spike warns once when crossing the threshold, not on every run', () => {
+  const all = [];
+  for (let i = 0; i < 28; i += 2) all.push(run(`h${i}`, addDays('2026-11-01', i), 5, 340));
+  const spike = [];
+  for (let i = 0; i < 6; i++) spike.push(run(`s${i}`, addDays('2026-11-29', i), 12, 340));
+  all.push(...spike);
+  const warned = spike.filter((a) => generateFeedback(a, all, []).items.some((i) => i.title === 'Mileage spike'));
+  assert.equal(warned.length, 1);
+  const last = generateFeedback(spike.at(-1), all, []);
+  assert.ok(last.items.some((i) => /days in a row/.test(i.title)));
+});
+
+test('every run gets a summary; GPS glitches are flagged, not counted', () => {
   const hist = [];
-  for (let i = 0; i < 28; i += 2) hist.push(run(`h${i}`, addDays('2026-11-01', i), 5, 340));
-  for (let i = 0; i < 6; i++) hist.push(run(`s${i}`, addDays('2026-11-29', i), 12, 340));
-  const act = run('x', '2026-12-05', 12, 340);
-  const fb = generateFeedback(act, [...hist, act], []);
-  assert.ok(fb.items.some((i) => i.title === 'Mileage spike'), fb.items.map((i) => i.title).join(' | '));
-  assert.ok(fb.items.some((i) => /days in a row/.test(i.title)));
+  for (let i = 0; i < 10; i++) hist.push(run(`h${i}`, addDays('2026-10-01', i * 3), 8, 340));
+  const normal = run('n', '2026-11-01', 8, 342);
+  const fb = generateFeedback(normal, [...hist, normal], []);
+  assert.ok(fb.items.some((i) => i.kind === 'summary' && /typical pace/.test(i.text)), JSON.stringify(fb.items));
+  const glitch = run('g', '2026-11-02', 1.1, 125);
+  const g = generateFeedback(glitch, [...hist, glitch], []);
+  assert.equal(g.items[0].title, 'Check this recording');
+  assert.ok(!g.items.some((i) => i.kind === 'pr'));
 });
 
 test('plan progress counts compliance only for past workouts', () => {

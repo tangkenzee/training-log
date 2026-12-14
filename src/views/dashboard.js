@@ -5,6 +5,8 @@ import { addDays, localDate, today, weekStart } from '../lib/dates.js';
 import { fmtKm, fmtPace, fmtDuration, fmtDate, fmtNum, paceOf, escapeHtml } from '../lib/format.js';
 import { groupOf } from '../lib/activity-types.js';
 import { feedbackHtml } from './activities.js';
+import { plausibleRun } from '../lib/feedback.js';
+import { isRun } from '../lib/activity-types.js';
 
 const GROUP_KEY = 'tl.group';
 const WEEKS_KEY = 'tl.weeks';
@@ -149,7 +151,7 @@ export function render(el) {
     el.querySelector('#t-weekly').innerHTML = table(['Week of', 'Distance', 'Activities', 'Time'], weeks.slice().reverse().map((w) => [fmtDate(w.week), fmtKm(w.distance), w.count, fmtDuration(w.time)]));
 
     // ---- pace / speed trend ------------------------------------------------
-    const trendActs = acts.filter((a) => a.distance > 500 && a.moving_time > 0 && localDate(a) >= addDays(day, -365));
+    const trendActs = acts.filter((a) => a.distance > 500 && a.moving_time > 0 && localDate(a) >= addDays(day, -365) && (!isRun(a) || plausibleRun(a)));
     const metric = isRideish ? (a) => (a.distance / a.moving_time) * 3.6 : paceOf;
     const values = trendActs.map(metric);
     const roll = rollingMedian(values, 10);
@@ -228,7 +230,7 @@ export function render(el) {
     }));
 
     // ---- personal bests ------------------------------------------------------
-    const pbs = personalBests(acts.filter((a) => a.distance > 0));
+    const pbs = personalBests(acts.filter((a) => a.distance > 0 && (!isRun(a) || plausibleRun(a))));
     const bw = biggestWeek(acts);
     const rows = pbs.map((p) => [
       p.label,
