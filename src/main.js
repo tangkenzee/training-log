@@ -9,8 +9,10 @@ import * as activities from './views/activities.js';
 import * as plans from './views/plans.js';
 import * as settings from './views/settings.js';
 import * as start from './views/start.js';
+import * as review from './views/review.js';
+import { enabled } from './features.js';
 
-const routes = { '': dashboard, map: heatmap, activities, plans, settings, start };
+const routes = { '': dashboard, map: heatmap, activities, plans, settings, start, review };
 const app = document.getElementById('app');
 let cleanup = null;
 
@@ -22,6 +24,7 @@ function relTime(iso) {
 }
 
 function renderChrome() {
+  document.querySelectorAll('#nav [data-feature]').forEach((a) => { a.hidden = !enabled(a.dataset.feature, isLocal()); });
   const m = store.meta;
   if (isLocal()) {
     document.getElementById('sync-status').textContent = store.activities.length ? `Your data · updated ${relTime(m.last_sync)}` : 'Your data';
@@ -71,6 +74,7 @@ function route() {
   let [name = '', ...params] = location.hash.replace(/^#\/?/, '').split('/');
   // In own-data mode with nothing imported yet, everything leads to the setup steps.
   if (isLocal() && !store.activities.length && name !== 'start' && name !== 'settings') { location.replace('#/start'); return; }
+  if (routes[name]?.feature && !enabled(routes[name].feature, isLocal())) name = '';
   const view = routes[name] || dashboard;
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.getAttribute('href') === `#/${name}`));
   cleanup?.();
