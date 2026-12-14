@@ -9,6 +9,7 @@ import { cssVar } from '../lib/charts.js';
 import { favouriteSpots, goToRoutes, startOf, metres } from '../lib/places.js';
 import { whereAll, flag } from '../lib/geo.js';
 import { decode } from '../lib/polyline.js';
+import { nerdSwitchHtml, bindNerdSwitch } from '../lib/prefs.js';
 
 export const feature = 'review';
 
@@ -74,7 +75,7 @@ export function render(el, [yearParam]) {
 
       ${spotsHtml(r, focus)}
 
-      <section class="card">
+      <section class="card nerd-only">
         <div class="card-head"><div><h2>Every day of ${escapeHtml(year)}</h2><p class="muted small">Each square is a day, coloured by distance.</p></div>
           <div class="rv-legend"><span>Less</span>${[0, 1, 2, 3, 4, 5].map((i) => `<i class="q${i}"></i>`).join('')}<span>More</span></div>
         </div>
@@ -86,7 +87,7 @@ export function render(el, [yearParam]) {
         </div>
       </section>
 
-      <div class="grid cols-2">
+      <div class="grid cols-2 nerd-only">
         <section class="card">
           <div class="card-head"><div><h2>Month by month</h2><p class="muted small">Your biggest month was <b>${MONTHS[r.bestMonth.month]}</b>: ${km(r.bestMonth.distance)} km over ${r.bestMonth.count} ${actNoun(focus, r.bestMonth.count)}.</p></div></div>
           <div id="months"></div>
@@ -111,23 +112,28 @@ export function render(el, [yearParam]) {
         </div>
       </section>
 
-      ${compareHtml(r)}
+      <div class="nerd-only">${compareHtml(r)}</div>
 
-      ${r.mix.length > 1 ? `<section class="card">
-        <div class="card-head"><div><h2>How you spent your time</h2><p class="muted small">All activities in ${escapeHtml(year)}, by time.</p></div></div>
-        ${mixHtml(r.mix)}
-      </section>` : ''}
+      <div class="grid cols-2 nerd-only">
+        ${distancesHtml(r)}
+        ${r.mix.length > 1 ? `<section class="card">
+          <div class="card-head"><div><h2>How you spent your time</h2><p class="muted small">All activities in ${escapeHtml(year)}, by time.</p></div></div>
+          ${mixHtml(r.mix)}
+        </section>` : ''}
+      </div>
 
       <section class="card rv-share">
         <div><h2>Share your year</h2><p class="muted small">A poster-sized image (1080×1350) of your year, ready for Instagram or stories.</p></div>
         <button class="btn primary" id="poster">Download image</button>
       </section>
+      <div class="page-foot">${nerdSwitchHtml('Show the calendar, monthly and weekly patterns, and the year-on-year comparison.')}</div>
       `}
     </div>
     <div class="rv-tip" id="tip" hidden></div>`;
 
   el.querySelectorAll('[data-year]').forEach((b) => b.addEventListener('click', () => (location.hash = `#/review/${b.dataset.year}`)));
   el.querySelectorAll('[data-focus]').forEach((b) => b.addEventListener('click', () => { localStorage.setItem(FOCUS_KEY, b.dataset.focus); render(el, [year]); }));
+  bindNerdSwitch(el);
   if (!r.acts.length) return;
 
   const art = routeArt(r.topArea, 900, 24);
@@ -358,6 +364,21 @@ function clockSvg(hours) {
     return `<text x="${c + (r1 + 12) * Math.cos(a)}" y="${c + (r1 + 12) * Math.sin(a) + 4}" text-anchor="middle">${t}</text>`;
   }).join('');
   return `<svg class="rv-clock" viewBox="-30 -10 ${S + 60} ${S + 20}" role="img" aria-label="Start times by hour of day"><circle cx="${c}" cy="${c}" r="${r0 - 6}" class="face"/>${bars}${labels}</svg>`;
+}
+
+/** How many activities fell into each distance band, as a bar list. */
+function distancesHtml(r) {
+  const edges = r.focus === 'Ride' ? [0, 20, 40, 60, 80, 100, 150, Infinity] : [0, 3, 5, 8, 10, 15, 21.1, 30, Infinity];
+  const bins = edges.slice(0, -1).map((lo, i) => ({ lo, hi: edges[i + 1], n: 0 }));
+  for (const a of r.acts) if (a.distance > 0) { const k = a.distance / 1000; bins.find((b) => k >= b.lo && k < b.hi).n++; }
+  while (bins.length > 1 && !bins.at(-1).n) bins.pop();
+  if (!bins.some((b) => b.n)) return '';
+  const label = (b) => (b.lo === 0 ? `Under ${b.hi} km` : b.hi === Infinity ? `${b.lo} km+` : `${b.lo}–${b.hi} km`);
+  const max = Math.max(...bins.map((b) => b.n)), top = bins.find((b) => b.n === max);
+  return `<section class="card">
+    <div class="card-head"><div><h2>How far you went</h2><p class="muted small">Most of your ${actNoun(r.focus, 2)} were <b>${label(top).replace('Under', 'under')}</b>.</p></div></div>
+    <div class="rv-dows rv-dists">${bins.map((b) => `<div data-tip="${label(b)}: ${b.n}"><span>${label(b)}</span><div class="track"><div class="${b === top ? 'best' : ''}" style="width:${(b.n / max) * 100}%"></div></div><span class="n">${b.n}</span></div>`).join('')}</div>
+  </section>`;
 }
 
 function dowSvg(dows) {

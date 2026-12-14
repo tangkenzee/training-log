@@ -1,5 +1,6 @@
 // Account, sync and data management. There is no server: data lives in this browser and,
 // when signed in, in a file in the person's own Google Drive.
+import { nerdSwitchHtml, bindNerdSwitch } from '../lib/prefs.js';
 import { store, toast, isDemo, importFile, downloadBackup, signIn, signOut, syncNow, deleteAllData, regenerateFeedback, exitDemo } from '../store.js';
 import { googleConfigured, FILE_NAME } from '../lib/drive.js';
 import { localDate } from '../lib/dates.js';
@@ -46,10 +47,16 @@ export function render(el) {
       </section>
 
       <section class="card">
+        <div class="card-head"><div><h2>Display</h2></div></div>
+        ${nerdSwitchHtml('Show every chart, table and extra number on the dashboard and in Year in review.')}
+      </section>
+
+      <section class="card">
         <div class="card-head"><div><h2>Your data</h2></div></div>
         <table>
           <tr><td class="muted">Activities</td><td>${n}${n ? ` (${fmtDate(localDate(store.activities[0]))} → ${fmtDate(localDate(store.activities.at(-1)))})` : ''}</td></tr>
           <tr><td class="muted">Training plans</td><td>${store.plans.length}</td></tr>
+          <tr><td class="muted">Races</td><td>${store.races.length}</td></tr>
           <tr><td class="muted">Last import</td><td>${store.meta.last_sync ? new Date(store.meta.last_sync).toLocaleString() : '–'}</td></tr>
         </table>
         <div class="row" style="margin-top:14px">
@@ -73,6 +80,7 @@ export function render(el) {
       </section>
     </div>`;
 
+  bindNerdSwitch(el);
   el.querySelector('#sync')?.addEventListener('click', async (e) => {
     e.target.disabled = true;
     try { await syncNow(); toast('Synced with Google Drive.'); render(el); } catch (err) { toast(err.message, 6000); e.target.disabled = false; }

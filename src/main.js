@@ -11,6 +11,7 @@ import * as settings from './views/settings.js';
 import * as start from './views/start.js';
 import * as review from './views/review.js';
 import { enabled } from './features.js';
+import { applyPrefs } from './lib/prefs.js';
 
 const routes = { '': dashboard, map: heatmap, activities, plans, settings, start, review };
 const app = document.getElementById('app');
@@ -83,6 +84,7 @@ function route() {
   window.scrollTo(0, 0);
 }
 
+applyPrefs();
 await loadAll();
 preloadGoogle();
 renderChrome();
