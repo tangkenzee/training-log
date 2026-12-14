@@ -19,7 +19,7 @@ export function nerdSwitchHtml(note = 'Show every chart, table and extra number.
   return `<label class="nerd-switch">
     <input type="checkbox" role="switch" data-nerd ${isNerd() ? 'checked' : ''} />
     <span class="nerd-track" aria-hidden="true"></span>
-    <span><b>I’m a stat nerd</b><span class="muted small">${note}</span></span>
+    <span><b>I’m a stat nerd 🤓</b><span class="muted small">${note}</span></span>
   </label>`;
 }
 

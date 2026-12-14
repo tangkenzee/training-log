@@ -73,7 +73,7 @@ export function render(el) {
       <div class="page-head">
         <div>
           <h1>${store.account?.name ? `${escapeHtml(store.account.name.split(' ')[0])}'s training` : store.meta.athlete?.name ? `${escapeHtml(store.meta.athlete.name.split(' ')[0])}'s training` : 'Your training'}</h1>
-          <div class="muted small">${store.activities.length} activities · since ${fmtDate(localDate(store.activities[0]))}</div>
+          <div class="muted small">${store.activities.length} activities and counting, since ${fmtDate(localDate(store.activities[0]))}</div>
         </div>
         <div class="seg" role="group" aria-label="Activity type">
           ${groups.map((g) => `<button aria-pressed="${g === group}" data-group="${g}">${g === 'All' ? 'All' : g + 's'}</button>`).join('')}

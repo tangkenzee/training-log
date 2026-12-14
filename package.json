@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource-variable/nunito": "^5.3.1",
     "@maplibre/maplibre-gl-leaflet": "^0.1.4",
     "chart.js": "^4.6.3",
     "fflate": "^0.8.4",

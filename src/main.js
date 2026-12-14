@@ -1,3 +1,5 @@
+import '@fontsource-variable/nunito';
+import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
 import 'leaflet/dist/leaflet.css';
 import { loadAll, store, onChange, hasData, isDemo, syncNow, exitDemo, toast } from './store.js';

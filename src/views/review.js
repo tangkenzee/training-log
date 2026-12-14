@@ -10,6 +10,7 @@ import { favouriteSpots, goToRoutes, startOf, metres } from '../lib/places.js';
 import { whereAll, flag } from '../lib/geo.js';
 import { decode } from '../lib/polyline.js';
 import { nerdSwitchHtml, bindNerdSwitch } from '../lib/prefs.js';
+import { funFacts } from '../lib/funfacts.js';
 
 export const feature = 'review';
 
@@ -36,7 +37,7 @@ export function render(el, [yearParam]) {
   el.innerHTML = `
     <div class="review">
       <div class="page-head">
-        <div><h1>Year in review</h1><div class="muted small">Your ${escapeHtml(year)}${soFar ? ' so far' : ''}, told in numbers.</div></div>
+        <div><h1>Year in review</h1><div class="muted small">Your ${escapeHtml(year)}${soFar ? ' so far' : ''}. Look at you go.</div></div>
         <div class="row">
           <div class="seg" role="group" aria-label="Year">${years.slice(0, 5).map((y) => `<button data-year="${y}" aria-pressed="${y === year}">${y}</button>`).join('')}</div>
           ${hasRuns ? `<div class="seg" role="group" aria-label="Activities">${['Run', 'All'].map((f) => `<button data-focus="${f}" aria-pressed="${f === focus}">${f === 'Run' ? 'Runs' : 'Everything'}</button>`).join('')}</div>` : ''}
@@ -111,6 +112,8 @@ export function render(el, [yearParam]) {
           ${r.records ? `<div class="card rv-hl"><div class="rv-hl-ico">⭐</div><div><div class="muted small">Records & milestones</div><b>${r.records}</b><div class="muted small">from your activity feedback</div></div></div>` : ''}
         </div>
       </section>
+
+      ${factsHtml(funFacts(r.acts))}
 
       <div class="nerd-only">${compareHtml(r)}</div>
 
@@ -364,6 +367,19 @@ function clockSvg(hours) {
     return `<text x="${c + (r1 + 12) * Math.cos(a)}" y="${c + (r1 + 12) * Math.sin(a) + 4}" text-anchor="middle">${t}</text>`;
   }).join('');
   return `<svg class="rv-clock" viewBox="-30 -10 ${S + 60} ${S + 20}" role="img" aria-label="Start times by hour of day"><circle cx="${c}" cy="${c}" r="${r0 - 6}" class="face"/>${bars}${labels}</svg>`;
+}
+
+function factsHtml(facts) {
+  if (!facts.length) return '';
+  return `<section>
+    <h2 class="rv-h2">Fun facts</h2>
+    <div class="rv-facts-grid">${facts.map((f) => `
+      <div class="card rv-fact">
+        <div class="rv-fact-ico" aria-hidden="true">${f.icon}</div>
+        <div class="rv-fact-val"><b>${typeof f.value === 'number' ? fmtNum(f.value) : escapeHtml(f.value)}</b> ${escapeHtml(f.unit)}</div>
+        <p class="muted small">${escapeHtml(f.text)}</p>
+      </div>`).join('')}</div>
+  </section>`;
 }
 
 /** How many activities fell into each distance band, as a bar list. */

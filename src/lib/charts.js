@@ -24,7 +24,7 @@ export function alpha(hex, a) {
 /** Create a chart with house defaults: recessive grid, hairline axes, hover tooltips. */
 export function makeChart(canvas, config) {
   const t = theme();
-  Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+  Chart.defaults.font.family = '"Nunito Variable", system-ui, -apple-system, "Segoe UI", sans-serif';
   Chart.defaults.font.size = 12;
   Chart.defaults.color = t.muted;
   const axis = (extra = {}) => ({

@@ -36,7 +36,7 @@ function renderList(el) {
       <div><h1>Training plans</h1><div class="muted small">${store.mode === 'google' ? 'Plans are saved to your Google Drive.' : 'Plans are saved in this browser.'} Every run is checked against the plan for that day.</div></div>
     </div>
     <div class="stack">
-      ${plans.length ? plans.map((p) => planCard(p, day)).join('') : '<div class="card muted">No plans yet. Create one below.</div>'}
+      ${plans.length ? plans.map((p) => planCard(p, day)).join('') : '<div class="card muted">No plans yet. Got a race coming up? Build one below and the site will check every run against it.</div>'}
       <section class="card">
         <div class="card-head"><div><h2>Create a plan</h2><p class="muted small">Builds about 10% per week, cuts back every 4th week, then tapers before race day. You can edit every workout afterwards.</p></div></div>
         <form id="gen" class="stack">

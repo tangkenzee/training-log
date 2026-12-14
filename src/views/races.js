@@ -42,7 +42,7 @@ export function mountRaces(box) {
         ${past.length ? pastHtml(past) : ''}
       </section>` : `
       <section class="card races races-empty">
-        <p>Signed up for a race? Add it to count down the days.</p>
+        <p>Signed up for a race? 🏁 Add it and we’ll count down the days with you.</p>
         <button class="btn primary" data-add>Add a race</button>
         ${past.length ? pastHtml(past) : ''}
       </section>`;
