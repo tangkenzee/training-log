@@ -7,7 +7,6 @@
 //       SYNC_SOURCE=strava|intervals  (only needed if both are configured)
 //       FULL_SYNC=1                   (re-download everything)
 //       REGENERATE_FEEDBACK=1         (recompute feedback for all activities)
-//       DATA_PASSPHRASE               (needed once the data is encrypted: public/data/vault.json)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +14,6 @@ import * as strava from './sources/strava.mjs';
 import * as intervals from './sources/intervals.mjs';
 import { generateFeedback } from '../src/lib/feedback.js';
 import { mergeActivities } from '../src/lib/merge.js';
-import { VAULT_FILE, openWithPassphrase, seal } from '../src/lib/vault.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataDir = path.join(root, 'public', 'data');
@@ -53,25 +51,9 @@ async function main() {
     return;
   }
 
-  // Encrypted data (vault.json) is read and written with DATA_PASSPHRASE; otherwise plain JSON files.
-  const vault = readJson(VAULT_FILE, null);
-  let meta, store, plans, vaultKey;
-  if (vault) {
-    if (!env.DATA_PASSPHRASE) {
-      log('Data is encrypted but the DATA_PASSPHRASE secret is not set. Keeping existing data.');
-      summary('### Sync skipped\nYour data is encrypted. Add the repo secret `DATA_PASSPHRASE` (the passphrase you set on the site) so the sync can read and update it.');
-      output('new_count', 0);
-      return;
-    }
-    const opened = await openWithPassphrase(vault, env.DATA_PASSPHRASE);
-    vaultKey = opened.key;
-    ({ meta = {}, plans = [] } = opened.payload);
-    store = { activities: opened.payload.activities || [] };
-  } else {
-    meta = readJson('meta.json', {});
-    store = readJson('activities.json', { activities: [] });
-    plans = readJson('plans.json', { plans: [] }).plans || [];
-  }
+  const meta = readJson('meta.json', {});
+  const store = readJson('activities.json', { activities: [] });
+  const plans = readJson('plans.json', { plans: [] }).plans || [];
   const full = env.FULL_SYNC === '1';
   // Demo data is always dropped. A full sync re-downloads this source's activities but keeps
   // activities from other sources (e.g. an imported Strava archive).
@@ -100,7 +82,8 @@ async function main() {
     generated++;
   }
 
-  const newMeta = {
+  writeJson('activities.json', { activities: all });
+  writeJson('meta.json', {
     source: name,
     demo: false,
     last_sync: new Date().toISOString(),
@@ -109,13 +92,7 @@ async function main() {
     partial: res.partial || false,
     skipped_strava_stubs: res.skipped || 0,
     athlete: res.athlete || meta.athlete || null,
-  };
-  if (vault) {
-    writeJson(VAULT_FILE, await seal({ activities: all, meta: newMeta, plans }, vaultKey, vault.kdf.salt, vault.kdf.iterations));
-  } else {
-    writeJson('activities.json', { activities: all });
-    writeJson('meta.json', newMeta);
-  }
+  });
 
   log(`Done: ${all.length} activities total, ${newIds.length} new, feedback generated for ${generated}.`);
   output('new_count', newIds.length);

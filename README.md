@@ -4,7 +4,7 @@ My personal running dashboard, built from my Strava history and hosted free on G
 
 **Live site:** <https://tangkenzee.github.io/training-log/>
 
-It turns a Strava data export into a private training site: where I've run, how my
+It turns a Strava data export into a private-feeling training site: where I've run, how my
 training is trending, what my plan says I should do next, and a note on every activity.
 There's no server and no database. It's a static site plus a few JSON files in this repo.
 
@@ -26,23 +26,21 @@ There's no server and no database. It's a static site plus a few JSON files in t
 ```
 Strava "Download your data" zip
   └─ dropped into Settings → Import (parsed in the browser: GPX, TCX, FIT; gzipped or not)
-       └─ "Save to repo" encrypts everything and commits public/data/vault.json
+       └─ "Save to repo" commits public/data/activities.json + meta.json
             └─ GitHub Action runs the tests, builds and deploys to Pages (about 2 min)
 ```
 
-- Only activity summaries and simplified routes are kept, encrypted before they're saved. The archive itself is never uploaded.
+- Only activity summaries and simplified routes are kept. The archive itself is never uploaded.
 - Re-importing a newer export adds new activities and keeps existing ones. Activities are de-duplicated by start time and distance.
-- Plans are edited on the site and saved in the same encrypted file.
+- Plans live in `public/data/plans.json` and are edited on the site.
 - Saving from the site uses a fine-grained GitHub token (this repo only, *Contents* and *Actions* read & write). It's stored only in the browser.
 
 **Coming later:** automatic syncing through intervals.icu once I switch to a Coros watch.
 The code is already here (`scripts/sync.mjs`, `scripts/sources/`). The setup steps and trade-offs are tracked in
 [#1](https://github.com/tangkenzee/training-log/issues/1).
 
-**Privacy:** my data is **encrypted** in this repo (`public/data/vault.json`, AES-256-GCM with a key derived
-from a passphrase via PBKDF2). Visitors and friends only see the "use your own Strava data" page. I unlock my view
-once per device at `#/unlock`. Saves from the site (imports, plans) are re-encrypted in the browser before
-they're committed. A scheduled sync can update the data only if the repo secret `DATA_PASSPHRASE` is set.
+> **Privacy:** GitHub Pages sites are public. This one publishes full GPS routes, including where they
+> start and end. The page is marked `noindex`, but treat the URL as public.
 
 ## Friends can use it too
 
@@ -68,11 +66,11 @@ request their own Strava export and drop the zip in. It's built for non-technica
 src/
   main.js            router, nav, banners
   features.js        feature flags (owner vs friends)
-  store.js           loading/saving data (encrypted repo file or the browser)
+  store.js           loading/saving data (repo or browser)
   views/             one file per page
   lib/               pure logic: stats, feedback, plans, filters, review, places, geo, archive parsing
 scripts/             sync, demo data, boundary-data builder
-public/data/         my activities, plans and metadata, encrypted (vault.json)
+public/data/         my activities, plans and sync metadata
 public/geo/          offline country / state boundaries
 test/                node --test suites (run in CI before every deploy)
 ```

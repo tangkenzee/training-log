@@ -10,10 +10,9 @@ import * as plans from './views/plans.js';
 import * as settings from './views/settings.js';
 import * as start from './views/start.js';
 import * as review from './views/review.js';
-import * as unlock from './views/unlock.js';
 import { enabled } from './features.js';
 
-const routes = { '': dashboard, map: heatmap, activities, plans, settings, start, review, unlock };
+const routes = { '': dashboard, map: heatmap, activities, plans, settings, start, review };
 const app = document.getElementById('app');
 let cleanup = null;
 
@@ -24,20 +23,9 @@ function relTime(iso) {
   return `${Math.round(mins / 1440)} days ago`;
 }
 
-const ownerLocked = () => !isLocal() && store.locked;
-
 function renderChrome() {
   document.querySelectorAll('#nav [data-feature]').forEach((a) => { a.hidden = !enabled(a.dataset.feature, isLocal()); });
-  // The owner's data is encrypted and this device hasn't unlocked it: visitors only get the setup page.
-  document.getElementById('nav').hidden = ownerLocked();
-  document.body.classList.toggle('no-nav', ownerLocked());
   const m = store.meta;
-  if (ownerLocked()) {
-    document.getElementById('sync-status').textContent = '';
-    document.getElementById('footer-source').innerHTML = 'Your Strava data is read only in your browser';
-    document.getElementById('banner').innerHTML = '';
-    return;
-  }
   if (isLocal()) {
     document.getElementById('sync-status').textContent = store.activities.length ? `Your data · updated ${relTime(m.last_sync)}` : 'Your data';
     document.getElementById('footer-source').innerHTML = 'Your data is stored only in this browser · from your Strava export · <a href="#/start">Add a newer export</a>';
@@ -86,8 +74,6 @@ function route() {
   let [name = '', ...params] = location.hash.replace(/^#\/?/, '').split('/');
   // In own-data mode with nothing imported yet, everything leads to the setup steps.
   if (isLocal() && !store.activities.length && name !== 'start' && name !== 'settings') { location.replace('#/start'); return; }
-  if (ownerLocked() && name !== 'start' && name !== 'unlock') { location.replace('#/start'); return; }
-  if (!ownerLocked() && name === 'unlock') { location.replace('#/'); return; }
   if (routes[name]?.feature && !enabled(routes[name].feature, isLocal())) name = '';
   const view = routes[name] || dashboard;
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.getAttribute('href') === `#/${name}`));
