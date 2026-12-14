@@ -6,13 +6,20 @@ import { fmtKm, fmtPace, fmtDuration, fmtDate, fmtNum, paceOf, escapeHtml } from
 import { groupOf } from '../lib/activity-types.js';
 import { feedbackHtml } from './activities.js';
 import { plausibleRun } from '../lib/feedback.js';
-import { isRun } from '../lib/activity-types.js';
+import { isRun, isRide, typeOf } from '../lib/activity-types.js';
 import { mountRaces } from './races.js';
 import { enabled } from '../features.js';
 import { nerdSwitchHtml, bindNerdSwitch } from '../lib/prefs.js';
 
 const GROUP_KEY = 'tl.group';
 const WEEKS_KEY = 'tl.weeks';
+const TREND_KEY = 'tl.trend';
+const TREND_KINDS = {
+  Run: { label: 'Run', noun: 'run', is: isRun },
+  Hike: { label: 'Hike', noun: 'hike', is: (a) => typeOf(a) === 'Hike' },
+  Walk: { label: 'Walk', noun: 'walk', is: (a) => typeOf(a) === 'Walk' },
+  Ride: { label: 'Ride', noun: 'ride', is: isRide },
+};
 
 export function render(el) {
   const charts = [];
@@ -45,13 +52,22 @@ export function render(el) {
     const ytdActs = inRange(acts, `${year}-01-01`, day);
     const lastYtd = sumDist(inRange(acts, `${year - 1}-01-01`, `${year - 1}${day.slice(4)}`));
     const last30 = inRange(acts, addDays(day, -29), day).filter((a) => a.distance > 0);
-    const avg30 = last30.length ? last30.reduce((s, a) => s + a.moving_time, 0) / (sumDist(last30) / 1000) : NaN;
     const delta = (now, then, label) => {
       if (!then) return `<div class="delta">${label}: –</div>`;
       const d = (now - then) / then;
       return `<div class="delta ${d > 0 ? 'up' : ''}">${d >= 0 ? '▲' : '▼'} ${Math.abs(Math.round(d * 100))}% vs ${label}</div>`;
     };
     const latest = store.activities[store.activities.length - 1];
+
+    // Pace trend shows one sport at a time: a hike and a run aren't comparable.
+    const recent = acts.filter((a) => a.distance > 500 && a.moving_time > 0 && localDate(a) >= addDays(day, -365));
+    const counts = Object.fromEntries(Object.keys(TREND_KINDS).map((k) => [k, recent.filter(TREND_KINDS[k].is).length]));
+    const trendKinds = Object.keys(TREND_KINDS).filter((k) => counts[k] >= 2);
+    let trendKind = localStorage.getItem(TREND_KEY);
+    if (!trendKinds.includes(trendKind)) trendKind = trendKinds.slice().sort((a, b) => counts[b] - counts[a])[0] || 'Run';
+    const trendRide = trendKind === 'Ride';
+    const last30k = last30.filter(TREND_KINDS[trendKind].is);
+    const avg30k = last30k.length ? last30k.reduce((s, a) => s + a.moving_time, 0) / (sumDist(last30k) / 1000) : NaN;
 
     el.innerHTML = `
       <div class="page-head">
@@ -71,7 +87,7 @@ export function render(el) {
         <div class="tile"><div class="label">This month</div><div class="value">${fmtNum(thisMonth / 1000, 0)}<small>km</small></div><div class="delta">${inRange(acts, month, day).length} activities</div></div>
         <div class="tile"><div class="label">${year} so far</div><div class="value">${fmtNum(sumDist(ytdActs) / 1000, 0)}<small>km</small></div>${delta(sumDist(ytdActs), lastYtd, `${year - 1} to date`)}</div>
         <div class="tile nerd-only"><div class="label">Activities in ${year}</div><div class="value">${ytdActs.length}</div><div class="delta">${fmtDuration(ytdActs.reduce((s, a) => s + a.moving_time, 0))} moving</div></div>
-        <div class="tile nerd-only"><div class="label">${isRideish ? 'Avg speed' : 'Avg pace'}, last 30 days</div><div class="value">${isRideish ? (isFinite(avg30) ? (3600 / avg30).toFixed(1) + '<small>km/h</small>' : '–') : fmtPace(avg30, false) + '<small>/km</small>'}</div><div class="delta">${last30.length} activities</div></div>
+        <div class="tile nerd-only"><div class="label">Avg ${TREND_KINDS[trendKind].noun} ${trendRide ? 'speed' : 'pace'}, last 30 days</div><div class="value">${!isFinite(avg30k) ? '–' : trendRide ? (3600 / avg30k).toFixed(1) + '<small>km/h</small>' : fmtPace(avg30k, false) + '<small>/km</small>'}</div><div class="delta">${last30k.length} ${TREND_KINDS[trendKind].noun}${last30k.length === 1 ? '' : 's'}</div></div>
       </div>
 
       <div class="grid cols-2">
@@ -85,7 +101,9 @@ export function render(el) {
         </section>
 
         <section class="card nerd-only">
-          <div class="card-head"><div><h2>${isRideish ? 'Speed' : 'Pace'} trend</h2><p class="muted small">Each dot is one activity. Line: rolling median of the last 10. ${isRideish ? 'Higher' : 'Higher on the chart'} = faster.</p></div></div>
+          <div class="card-head"><div><h2>${TREND_KINDS[trendKind].label} ${trendRide ? 'speed' : 'pace'} trend</h2><p class="muted small">Each dot is one ${TREND_KINDS[trendKind].noun}, last 12 months. Line: rolling median of the last 10. Higher on the chart = faster.</p></div>
+            ${trendKinds.length > 1 ? `<div class="seg" role="group" aria-label="Sport">${trendKinds.map((k) => `<button data-trend="${k}" aria-pressed="${k === trendKind}">${TREND_KINDS[k].label}</button>`).join('')}</div>` : ''}
+          </div>
           <div class="chart-box"><canvas id="c-pace"></canvas></div>
         </section>
 
@@ -112,6 +130,7 @@ export function render(el) {
     bindNerdSwitch(el);
 
     el.querySelectorAll('[data-group]').forEach((b) => b.addEventListener('click', () => { group = b.dataset.group; localStorage.setItem(GROUP_KEY, group); draw(); }));
+    el.querySelectorAll('[data-trend]').forEach((b) => b.addEventListener('click', () => { localStorage.setItem(TREND_KEY, b.dataset.trend); draw(); }));
     el.querySelectorAll('[data-weeks]').forEach((b) => b.addEventListener('click', () => { weeksN = Number(b.dataset.weeks); localStorage.setItem(WEEKS_KEY, weeksN); draw(); }));
 
     const t = theme();
@@ -146,8 +165,8 @@ export function render(el) {
     el.querySelector('#t-weekly').innerHTML = table(['Week of', 'Distance', 'Activities', 'Time'], weeks.slice().reverse().map((w) => [fmtDate(w.week), fmtKm(w.distance), w.count, fmtDuration(w.time)]));
 
     // ---- pace / speed trend ------------------------------------------------
-    const trendActs = acts.filter((a) => a.distance > 500 && a.moving_time > 0 && localDate(a) >= addDays(day, -365) && (!isRun(a) || plausibleRun(a)));
-    const metric = isRideish ? (a) => (a.distance / a.moving_time) * 3.6 : paceOf;
+    const trendActs = recent.filter((a) => TREND_KINDS[trendKind].is(a) && (!isRun(a) || plausibleRun(a)));
+    const metric = trendRide ? (a) => (a.distance / a.moving_time) * 3.6 : paceOf;
     const values = trendActs.map(metric);
     const roll = rollingMedian(values, 10);
     const xs = trendActs.map((a) => Date.parse(localDate(a)));
@@ -156,7 +175,7 @@ export function render(el) {
       data: {
         datasets: [
           { type: 'line', label: 'Rolling median', data: xs.map((x, i) => ({ x, y: roll[i] })), ...lineStyle(t.s1), order: 0 },
-          { label: isRideish ? 'Speed' : 'Pace', data: xs.map((x, i) => ({ x, y: values[i] })), backgroundColor: alpha(t.s1, 0.35), borderColor: t.surface, borderWidth: 1, pointRadius: 4, pointHoverRadius: 6, order: 1 },
+          { label: trendRide ? 'Speed' : 'Pace', data: xs.map((x, i) => ({ x, y: values[i] })), backgroundColor: alpha(t.s1, 0.35), borderColor: t.surface, borderWidth: 1, pointRadius: 4, pointHoverRadius: 6, order: 1 },
         ],
       },
       options: {
@@ -165,13 +184,13 @@ export function render(el) {
           tooltip: {
             callbacks: {
               title: (i) => { const a = trendActs[i[0].dataIndex]; return `${a.name} · ${fmtDate(localDate(a))}`; },
-              label: (i) => (isRideish ? ` ${i.parsed.y.toFixed(1)} km/h` : ` ${fmtPace(i.parsed.y)}`) + (i.datasetIndex === 0 ? ' (rolling median)' : ` · ${fmtKm(trendActs[i.dataIndex].distance)}`),
+              label: (i) => (trendRide ? ` ${i.parsed.y.toFixed(1)} km/h` : ` ${fmtPace(i.parsed.y)}`) + (i.datasetIndex === 0 ? ' (rolling median)' : ` · ${fmtKm(trendActs[i.dataIndex].distance)}`),
             },
           },
         },
         scales: {
           x: { type: 'linear', min: xs[0], max: xs[xs.length - 1], ticks: { callback: (v) => new Date(v).toLocaleDateString(undefined, { month: 'short', year: '2-digit' }), maxTicksLimit: 7, maxRotation: 0 } },
-          y: isRideish ? { beginAtZero: false, ticks: { callback: (v) => `${v} km/h` } } : { reverse: true, beginAtZero: false, ticks: { callback: (v) => fmtPace(v, false) } },
+          y: trendRide ? { beginAtZero: false, ticks: { callback: (v) => `${v} km/h` } } : { reverse: true, beginAtZero: false, ticks: { callback: (v) => fmtPace(v, false) } },
         },
       },
     }));
