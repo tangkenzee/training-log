@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Training Log</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 24 L12 10 L18 20 L22 14 L28 24' fill='none' stroke='%23e76624' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#/">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 24 L12 10 L18 20 L22 14 L28 24" /></svg>
+        <span>Training Log</span>
+      </a>
+      <nav id="nav">
+        <a href="#/" data-route="dashboard">Dashboard</a>
+        <a href="#/map" data-route="map">Heatmap</a>
+        <a href="#/activities" data-route="activities">Activities</a>
+        <a href="#/plans" data-route="plans">Plans</a>
+        <a href="#/settings" data-route="settings" aria-label="Settings">Settings</a>
+      </nav>
+      <div id="sync-status" class="sync-status"></div>
+    </header>
+    <div id="banner"></div>
+    <main id="app"><div class="loading">Loading your training data…</div></main>
+    <footer class="footer">
+      <span id="footer-source"></span>
+    </footer>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

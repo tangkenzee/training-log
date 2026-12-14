@@ -1,0 +1,84 @@
+name: Sync & deploy
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 */2 * * *' # every 2 hours
+  workflow_dispatch:
+    inputs:
+      full_sync:
+        description: Re-download full activity history
+        type: boolean
+        default: false
+      regenerate_feedback:
+        description: Recompute feedback for every activity
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: sync-deploy
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      - name: Sync activities & generate feedback
+        id: sync
+        env:
+          STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
+          STRAVA_REFRESH_TOKEN: ${{ secrets.STRAVA_REFRESH_TOKEN }}
+          INTERVALS_API_KEY: ${{ secrets.INTERVALS_API_KEY }}
+          INTERVALS_ATHLETE_ID: ${{ secrets.INTERVALS_ATHLETE_ID }}
+          GH_SECRETS_TOKEN: ${{ secrets.GH_SECRETS_TOKEN }}
+          SYNC_SOURCE: ${{ vars.SYNC_SOURCE }}
+          FULL_SYNC: ${{ inputs.full_sync && '1' || '0' }}
+          REGENERATE_FEEDBACK: ${{ inputs.regenerate_feedback && '1' || '0' }}
+        run: node scripts/sync.mjs
+
+      - name: Commit updated data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data
+          if git diff --cached --quiet; then
+            echo "No data changes."
+          else
+            git commit -m "Sync activities (${{ steps.sync.outputs.new_count || 0 }} new)"
+            # Plans may have been committed from the site meanwhile; rebase onto them.
+            for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 5; done
+          fi
+
+      - run: npm run build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

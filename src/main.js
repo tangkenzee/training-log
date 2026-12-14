@@ -1,0 +1,65 @@
+import './style.css';
+import 'leaflet/dist/leaflet.css';
+import { loadAll, store, onChange, publishPlans, discardDraft, toast } from './store.js';
+import { isConfigured } from './lib/github.js';
+import { escapeHtml } from './lib/format.js';
+import * as dashboard from './views/dashboard.js';
+import * as heatmap from './views/heatmap.js';
+import * as activities from './views/activities.js';
+import * as plans from './views/plans.js';
+import * as settings from './views/settings.js';
+
+const routes = { '': dashboard, map: heatmap, activities, plans, settings };
+const app = document.getElementById('app');
+let cleanup = null;
+
+function relTime(iso) {
+  const mins = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (mins < 60) return `${mins} min ago`;
+  if (mins < 48 * 60) return `${Math.round(mins / 60)} h ago`;
+  return `${Math.round(mins / 1440)} days ago`;
+}
+
+function renderChrome() {
+  const m = store.meta;
+  document.getElementById('sync-status').textContent = m.last_sync ? `${m.demo ? 'Demo data' : 'Synced'} ${relTime(m.last_sync)}` : '';
+  const src = { strava: 'Strava', intervals: 'intervals.icu', demo: 'demo data' }[m.source] || '—';
+  document.getElementById('footer-source').innerHTML =
+    `Data from ${src}${m.source === 'strava' ? ' · Powered by Strava' : ''}${m.athlete?.name && !m.demo ? ` · ${escapeHtml(m.athlete.name)}` : ''}`;
+
+  const banner = document.getElementById('banner');
+  const parts = [];
+  if (m.demo) parts.push(`<div class="banner"><strong>Showing synthetic demo data.</strong><span class="muted">Connect Strava or intervals.icu (see the README) and the next sync will replace it.</span></div>`);
+  if (store.dirty) {
+    parts.push(`<div class="banner"><strong>Unsaved plan changes</strong><span class="muted">${isConfigured() ? 'Publish to commit them to the repo.' : 'Add a GitHub token in Settings to save to the repo, or download the file.'}</span><span class="spacer"></span><button class="btn" data-act="discard">Discard</button><button class="btn primary" data-act="publish">${isConfigured() ? 'Publish' : 'Download plans.json'}</button></div>`);
+  }
+  banner.innerHTML = parts.join('');
+  banner.querySelector('[data-act=publish]')?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try {
+      const r = await publishPlans();
+      toast(r.committed ? 'Plans committed. The site redeploys in about a minute.' : 'Downloaded plans.json. Commit it to public/data/ in your repo.');
+    } catch (err) {
+      toast(err.message, 6000);
+      e.target.disabled = false;
+    }
+  });
+  banner.querySelector('[data-act=discard]')?.addEventListener('click', () => confirm('Discard unsaved plan changes?') && discardDraft());
+}
+
+function route() {
+  const [name = '', ...params] = location.hash.replace(/^#\/?/, '').split('/');
+  const view = routes[name] || dashboard;
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.getAttribute('href') === `#/${name}`));
+  cleanup?.();
+  app.className = view.fullBleed ? 'full' : '';
+  app.innerHTML = '';
+  cleanup = view.render(app, params.map(decodeURIComponent)) || null;
+  window.scrollTo(0, 0);
+}
+
+await loadAll();
+renderChrome();
+onChange(renderChrome);
+window.addEventListener('hashchange', route);
+route();
