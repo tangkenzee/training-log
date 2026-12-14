@@ -83,6 +83,17 @@ the site's **Settings** page. It's stored only in that browser's localStorage.
 Without a token you can still edit plans. **Publish** then downloads `plans.json`; commit it to
 `public/data/` yourself.
 
+## Share it with a friend (no setup for them)
+
+Send them **https://<your-username>.github.io/<repo>/#/start**, or they can click *Use this with your own
+Strava data* in the footer. The page walks them through requesting their Strava export and dropping in the zip.
+
+- Their data is processed and stored **only in their browser** (IndexedDB). Nothing reaches your repo, and
+  you can't see it. Unlike the owner's view, their routes are not published anywhere.
+- Updates are manual: they drop in a newer export, and activities they already have are kept.
+- Data is per device and browser. **Settings → Download backup** and **Restore a backup** move it between devices.
+- **Settings → Switch back / Delete my data** returns that browser to your published data.
+
 ## Local development
 
 ```bash

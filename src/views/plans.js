@@ -1,4 +1,4 @@
-import { store, setPlans, onChange, downloadFile, toast } from '../store.js';
+import { store, setPlans, onChange, downloadFile, toast, isLocal } from '../store.js';
 import { generatePlan, emptyPlan, planProgress, planRange, isPlanActive, WORKOUT_TYPES, GOALS, newId } from '../lib/plans.js';
 import { addDays, today, weekStart, daysBetween } from '../lib/dates.js';
 import { fmtDate, fmtKm, fmtNum, escapeHtml } from '../lib/format.js';
@@ -33,7 +33,7 @@ function renderList(el) {
 
   el.innerHTML = `
     <div class="page-head">
-      <div><h1>Training plans</h1><div class="muted small">Plans are stored in your repo. Every run is checked against the plan for that day.</div></div>
+      <div><h1>Training plans</h1><div class="muted small">${isLocal() ? 'Plans are saved in this browser.' : 'Plans are stored in your repo.'} Every run is checked against the plan for that day.</div></div>
     </div>
     <div class="stack">
       ${plans.length ? plans.map((p) => planCard(p, day)).join('') : '<div class="card muted">No plans yet. Create one below.</div>'}
@@ -267,7 +267,7 @@ function renderPlan(el, plan) {
 
   el.querySelector('#export').addEventListener('click', () => downloadFile(`${plan.name.replace(/\W+/g, '-').toLowerCase()}.json`, JSON.stringify(plan, null, 2)));
   el.querySelector('#delete').addEventListener('click', () => {
-    if (!confirm(`Delete "${plan.name}"? (Nothing is committed until you publish.)`)) return;
+    if (!confirm(`Delete "${plan.name}"?${isLocal() ? '' : ' (Nothing is committed until you publish.)'}`)) return;
     location.hash = '#/plans';
     setPlans(store.plans.filter((p) => p.id !== plan.id));
   });

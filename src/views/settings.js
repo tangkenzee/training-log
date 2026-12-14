@@ -1,10 +1,12 @@
-import { store, toast, setImported } from '../store.js';
+import { store, toast, setImported, isLocal, leaveLocalMode, downloadBackup, importFile } from '../store.js';
+import { localDate } from '../lib/dates.js';
 import { mergeActivities } from '../lib/merge.js';
 import { generateFeedback } from '../lib/feedback.js';
 import { getSettings, saveSettings, testAccess, triggerSync, latestRun, isConfigured } from '../lib/github.js';
 import { fmtDate, escapeHtml } from '../lib/format.js';
 
 export function render(el) {
+  if (isLocal()) return renderLocal(el);
   const s = getSettings();
   const m = store.meta;
   el.innerHTML = `
@@ -112,4 +114,54 @@ export function render(el) {
     } catch (err) { cell.textContent = err.message; }
   }
   showRun();
+}
+
+/** Settings for someone using the site with their own data (stored in this browser). */
+function renderLocal(el) {
+  const n = store.activities.length;
+  el.innerHTML = `
+    <div class="page-head"><div><h1>Settings</h1><div class="muted small">You're using this site with your own data, stored only in this browser.</div></div></div>
+    <div class="grid cols-2">
+      <section class="card">
+        <div class="card-head"><div><h2>Your data on this device</h2></div></div>
+        <table>
+          <tr><td class="muted">Activities</td><td>${n}${n ? ` (${fmtDate(localDate(store.activities[0]))} → ${fmtDate(localDate(store.activities.at(-1)))})` : ''}</td></tr>
+          <tr><td class="muted">Training plans</td><td>${store.plans.length}</td></tr>
+          <tr><td class="muted">Last updated</td><td>${store.meta.last_sync ? new Date(store.meta.last_sync).toLocaleString() : '–'}</td></tr>
+        </table>
+        <div class="row" style="margin-top:14px">
+          <a class="btn primary" href="#/start">Add a newer Strava export</a>
+          <label class="btn" style="cursor:pointer">Restore a backup<input type="file" id="restore" accept=".json,application/json" hidden /></label>
+        </div>
+        <p class="muted small" id="restore-status"></p>
+      </section>
+      <section class="card">
+        <div class="card-head"><div><h2>Backup & other devices</h2><p class="muted small">Your data lives only in this browser. Clearing browser data deletes it. Download a backup to keep it safe, or to move it to another device (open this site there and choose <b>Restore a backup</b>).</p></div></div>
+        <div class="row"><button class="btn" id="backup" ${n ? '' : 'disabled'}>Download backup</button></div>
+      </section>
+      <section class="card">
+        <div class="card-head"><div><h2>Leave “your own data” mode</h2><p class="muted small">Switch this browser back to the site owner's training. You can keep your data here for later, or delete it.</p></div></div>
+        <div class="row">
+          <button class="btn" id="leave">Switch back, keep my data</button>
+          <button class="btn danger" id="delete">Delete my data from this device</button>
+        </div>
+      </section>
+    </div>`;
+
+  el.querySelector('#backup').addEventListener('click', downloadBackup);
+  el.querySelector('#restore').addEventListener('change', async (e) => {
+    const st = el.querySelector('#restore-status');
+    try {
+      const r = await importFile(e.target.files[0], (t) => (st.textContent = t));
+      st.textContent = `✓ Restored. ${r.added} activities added.`;
+      setTimeout(() => location.reload(), 800);
+    } catch (err) { st.textContent = `✗ ${err.message}`; }
+  });
+  const leave = async (deleteData) => {
+    await leaveLocalMode({ deleteData });
+    location.hash = '#/';
+    location.reload();
+  };
+  el.querySelector('#leave').addEventListener('click', () => leave(false));
+  el.querySelector('#delete').addEventListener('click', () => confirm('Delete all your activities and plans from this browser? This cannot be undone unless you have a backup.') && leave(true));
 }

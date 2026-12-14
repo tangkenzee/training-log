@@ -1,6 +1,6 @@
 import './style.css';
 import 'leaflet/dist/leaflet.css';
-import { loadAll, store, onChange, publishPlans, discardDraft, toast, saveImport } from './store.js';
+import { loadAll, store, onChange, publishPlans, discardDraft, toast, saveImport, isLocal } from './store.js';
 import { isConfigured } from './lib/github.js';
 import { escapeHtml } from './lib/format.js';
 import * as dashboard from './views/dashboard.js';
@@ -8,8 +8,9 @@ import * as heatmap from './views/heatmap.js';
 import * as activities from './views/activities.js';
 import * as plans from './views/plans.js';
 import * as settings from './views/settings.js';
+import * as start from './views/start.js';
 
-const routes = { '': dashboard, map: heatmap, activities, plans, settings };
+const routes = { '': dashboard, map: heatmap, activities, plans, settings, start };
 const app = document.getElementById('app');
 let cleanup = null;
 
@@ -22,10 +23,16 @@ function relTime(iso) {
 
 function renderChrome() {
   const m = store.meta;
+  if (isLocal()) {
+    document.getElementById('sync-status').textContent = store.activities.length ? `Your data · updated ${relTime(m.last_sync)}` : 'Your data';
+    document.getElementById('footer-source').innerHTML = 'Your data is stored only in this browser · from your Strava export · <a href="#/start">Add a newer export</a>';
+    document.getElementById('banner').innerHTML = '';
+    return;
+  }
   document.getElementById('sync-status').textContent = m.last_sync ? `${m.demo ? 'Demo data' : 'Synced'} ${relTime(m.last_sync)}` : '';
   const src = { strava: 'Strava', 'strava-archive': 'Strava export', intervals: 'intervals.icu', demo: 'demo data' }[m.source] || '—';
   document.getElementById('footer-source').innerHTML =
-    `Data from ${src}${m.source === 'strava' ? ' · Powered by Strava' : ''}${m.athlete?.name && !m.demo ? ` · ${escapeHtml(m.athlete.name)}` : ''}`;
+    `Data from ${src}${m.source === 'strava' ? ' · Powered by Strava' : ''}${m.athlete?.name && !m.demo ? ` · ${escapeHtml(m.athlete.name)}` : ''} · <a href="#/start">Use this with your own Strava data</a>`;
 
   const banner = document.getElementById('banner');
   const parts = [];
@@ -61,7 +68,9 @@ function renderChrome() {
 }
 
 function route() {
-  const [name = '', ...params] = location.hash.replace(/^#\/?/, '').split('/');
+  let [name = '', ...params] = location.hash.replace(/^#\/?/, '').split('/');
+  // In own-data mode with nothing imported yet, everything leads to the setup steps.
+  if (isLocal() && !store.activities.length && name !== 'start' && name !== 'settings') { location.replace('#/start'); return; }
   const view = routes[name] || dashboard;
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.getAttribute('href') === `#/${name}`));
   cleanup?.();

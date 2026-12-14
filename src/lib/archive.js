@@ -236,7 +236,7 @@ export function parseArchive(file, onProgress = () => {}) {
     const buf = new Uint8Array(await file.arrayBuffer());
     onProgress('Unzipping…');
     unzip(buf, { filter: (f) => /(^|\/)activities\.csv$/.test(f.name) || /(^|\/)activities\/[^/]+$/.test(f.name) }, async (err, files) => {
-      if (err) return reject(new Error(`Couldn't read the zip: ${err.message}`));
+      if (err) return reject(new Error("That file couldn't be opened as a zip. Make sure you chose the export_….zip Strava emailed you, and that it finished downloading."));
       try {
         const csvKey = Object.keys(files).find((k) => /(^|\/)activities\.csv$/.test(k));
         if (!csvKey) throw new Error("No activities.csv found. Make sure you chose the zip Strava emailed you (export_….zip).");
