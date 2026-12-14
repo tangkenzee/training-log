@@ -1,7 +1,8 @@
 // Loads the JSON data the sync job publishes, and keeps an editable copy of plans.
 // In "local" mode (a friend using the site with their own Strava export) everything is read
 // from and written to IndexedDB in their browser instead of the repo.
-import { commitFile, isConfigured } from './lib/github.js';
+import { commitFile, deleteFile, isConfigured } from './lib/github.js';
+import { VAULT_FILE, seal, open, openWithPassphrase, importKey, exportKey, deriveKey, newSalt } from './lib/vault.js';
 import { idbGet, idbSet, idbDelete } from './lib/localdb.js';
 import { mergeActivities } from './lib/merge.js';
 import { generateFeedback } from './lib/feedback.js';
@@ -9,7 +10,10 @@ import { generateFeedback } from './lib/feedback.js';
 const DRAFT_KEY = 'tl.plansDraft';
 const MODE_KEY = 'tl.mode';
 const DATASET = 'dataset';
-export const store = { activities: [], meta: {}, plans: [], publishedPlans: '[]', dirty: false, pendingImport: false, listeners: new Set() };
+const VAULT_KEY = 'tl.vaultKey'; // { salt, key } — this device's remembered key for the owner's data
+// encrypted: the owner's data is published as public/data/vault.json; locked: this device can't read it yet.
+export const store = { activities: [], meta: {}, plans: [], publishedPlans: '[]', dirty: false, pendingImport: false, encrypted: false, locked: false, listeners: new Set() };
+let vault = null;
 
 export const isLocal = () => localStorage.getItem(MODE_KEY) === 'local';
 const saveLocal = () => idbSet(DATASET, { activities: store.activities, meta: store.meta, plans: store.plans });
@@ -34,19 +38,96 @@ export async function loadAll() {
     store.pendingImport = false;
     return;
   }
+  vault = await getJson(VAULT_FILE, null);
+  store.encrypted = !!vault;
+  if (vault) {
+    store.locked = true;
+    applyOwnerData({ activities: [], meta: {}, plans: [] });
+    const saved = JSON.parse(localStorage.getItem(VAULT_KEY) || 'null');
+    if (saved?.salt === vault.kdf.salt) {
+      try {
+        applyOwnerData(await open(vault, await importKey(saved.key)));
+        store.locked = false;
+      } catch {
+        localStorage.removeItem(VAULT_KEY); // passphrase was changed elsewhere: ask again
+      }
+    }
+    return;
+  }
+  store.locked = false;
   const [acts, meta, plans] = await Promise.all([getJson('activities.json', { activities: [] }), getJson('meta.json', {}), getJson('plans.json', { plans: [] })]);
-  store.activities = (acts.activities || []).sort((a, b) => a.start_date.localeCompare(b.start_date));
+  applyOwnerData({ activities: acts.activities || [], meta, plans: plans.plans || [] });
+}
+
+function applyOwnerData({ activities = [], meta = {}, plans = [] }) {
+  store.activities = activities.sort((a, b) => a.start_date.localeCompare(b.start_date));
   store.meta = meta;
-  store.publishedPlans = JSON.stringify(plans.plans || []);
+  store.publishedPlans = JSON.stringify(plans);
   const draft = localStorage.getItem(DRAFT_KEY);
-  if (draft && draft !== store.publishedPlans) {
+  if (draft && draft !== store.publishedPlans && !store.locked) {
     store.plans = JSON.parse(draft);
     store.dirty = true;
   } else {
-    localStorage.removeItem(DRAFT_KEY);
-    store.plans = plans.plans || [];
+    if (!store.locked) localStorage.removeItem(DRAFT_KEY);
+    store.plans = plans;
     store.dirty = false;
   }
+}
+
+/** Unlock the owner's encrypted data on this device. Throws WrongPassphrase. */
+export async function unlock(passphrase) {
+  const { key, payload } = await openWithPassphrase(vault, passphrase);
+  localStorage.setItem(VAULT_KEY, JSON.stringify({ salt: vault.kdf.salt, key: await exportKey(key) }));
+  store.locked = false;
+  applyOwnerData(payload);
+  emit();
+}
+
+/** Forget the key on this device (the data stays encrypted in the repo). */
+export function lockDevice() {
+  localStorage.removeItem(VAULT_KEY);
+  localStorage.removeItem(DRAFT_KEY);
+}
+
+const savedKey = async () => {
+  const saved = JSON.parse(localStorage.getItem(VAULT_KEY) || 'null');
+  if (!saved) throw new Error('This device is locked. Unlock it first.');
+  return { salt: saved.salt, key: await importKey(saved.key) };
+};
+
+/** Encrypt the owner's data and commit (or download) vault.json. */
+async function publishVault(plans, message) {
+  const { salt, key } = await savedKey();
+  vault = await seal({ activities: store.activities, meta: store.meta, plans }, key, salt);
+  const content = JSON.stringify(vault) + '\n';
+  if (!isConfigured()) { downloadFile(VAULT_FILE, content); return { downloaded: true }; }
+  await commitFile(`public/data/${VAULT_FILE}`, content, message);
+  return { committed: true };
+}
+
+/**
+ * Turn on encryption: commit vault.json, then delete the readable data files.
+ * Needs the GitHub token (it changes several files in the repo).
+ */
+export async function enableEncryption(passphrase, say = () => {}) {
+  if (!isConfigured()) throw new Error('Connect GitHub first (above): locking changes files in the repo.');
+  say('Encrypting…');
+  const salt = newSalt();
+  const key = await deriveKey(passphrase, salt);
+  localStorage.setItem(VAULT_KEY, JSON.stringify({ salt, key: await exportKey(key) }));
+  const plans = JSON.parse(store.publishedPlans);
+  vault = await seal({ activities: store.activities, meta: store.meta, plans }, key, salt);
+  // Check it opens before deleting anything.
+  await open(vault, key);
+  say('Saving the encrypted file…');
+  await commitFile(`public/data/${VAULT_FILE}`, JSON.stringify(vault) + '\n', 'Encrypt training data');
+  for (const f of ['activities.json', 'meta.json', 'plans.json']) {
+    say(`Removing readable ${f}…`);
+    await deleteFile(`public/data/${f}`, `Remove unencrypted ${f}`);
+  }
+  store.encrypted = true;
+  store.locked = false;
+  emit();
 }
 
 export function onChange(fn) {
@@ -72,17 +153,25 @@ export function setPlans(plans) {
 }
 
 export async function publishPlans() {
+  if (store.encrypted) {
+    const r = await publishVault(store.plans, 'Update training plans');
+    if (r.committed) markPlansPublished();
+    return r;
+  }
   const content = JSON.stringify({ plans: store.plans }, null, 2) + '\n';
   if (!isConfigured()) {
     downloadFile('plans.json', content);
     return { downloaded: true };
   }
   await commitFile('public/data/plans.json', content, 'Update training plans');
+  markPlansPublished();
+  return { committed: true };
+}
+function markPlansPublished() {
   store.publishedPlans = JSON.stringify(store.plans);
   store.dirty = false;
   localStorage.removeItem(DRAFT_KEY);
   emit();
-  return { committed: true };
 }
 
 export function discardDraft() {
@@ -175,6 +264,11 @@ export function downloadBackup() {
 }
 
 export async function saveImport() {
+  if (store.encrypted) {
+    const r = await publishVault(JSON.parse(store.publishedPlans), `Import Strava archive (${store.activities.length} activities)`);
+    if (r.committed) { store.pendingImport = false; emit(); }
+    return r;
+  }
   const acts = JSON.stringify({ activities: store.activities }) + '\n';
   const meta = JSON.stringify(store.meta) + '\n';
   if (!isConfigured()) {

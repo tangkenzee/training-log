@@ -57,6 +57,19 @@ export async function commitFile(path, content, message) {
   return gh(`/contents/${path}`, { method: 'PUT', body: JSON.stringify({ message, content: b64(content), sha, branch: s.branch }) });
 }
 
+/** Delete a file if it exists (no error if it's already gone). */
+export async function deleteFile(path, message) {
+  const s = getSettings();
+  let sha;
+  try {
+    sha = (await gh(`/contents/${path}?ref=${s.branch}`)).sha;
+  } catch (e) {
+    if (String(e.message).includes('404')) return null;
+    throw e;
+  }
+  return gh(`/contents/${path}`, { method: 'DELETE', body: JSON.stringify({ message, sha, branch: s.branch }) });
+}
+
 export const triggerSync = (inputs = {}) =>
   gh(`/actions/workflows/deploy.yml/dispatches`, { method: 'POST', body: JSON.stringify({ ref: getSettings().branch, inputs }) });
 

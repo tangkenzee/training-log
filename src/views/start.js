@@ -50,7 +50,9 @@ export function render(el) {
         </li>
       </ol>
 
-      ${local ? '' : `<p class="muted small">This site currently shows the owner's training. Adding your file switches <b>this browser</b> to your own data. You can switch back or delete your data at any time in Settings.</p>`}
+      ${local ? '' : store.locked
+        ? `<p class="muted small rv-owner">Is this your site? <a href="#/unlock">Unlock your training</a></p>`
+        : `<p class="muted small">This site currently shows the owner's training. Adding your file switches <b>this browser</b> to your own data. You can switch back or delete your data at any time in Settings.</p>`}
     </div>`;
 
   const drop = el.querySelector('#drop');

@@ -1,4 +1,4 @@
-import { store, toast, setImported, isLocal, leaveLocalMode, downloadBackup, importFile } from '../store.js';
+import { store, toast, setImported, isLocal, leaveLocalMode, downloadBackup, importFile, enableEncryption, lockDevice } from '../store.js';
 import { localDate } from '../lib/dates.js';
 import { mergeActivities } from '../lib/merge.js';
 import { generateFeedback } from '../lib/feedback.js';
@@ -41,6 +41,7 @@ export function render(el) {
           <button class="btn" id="regen" ${isConfigured() ? '' : 'disabled'} title="Recompute feedback for every activity, e.g. after changing plans">Regenerate feedback</button>
         </div>
       </section>
+      ${privacyCard()}
       <section class="card" style="grid-column: 1 / -1">
         <div class="card-head"><div><h2>Import Strava export</h2>
           <p class="muted small">Free alternative to the Strava API. On strava.com go to <b>Settings → My Account → Download or Delete Your Account → Request your archive</b>. Strava emails you a zip (usually within a few hours). Choose it below. It's read <b>entirely in this browser</b>: only the activity summaries and simplified routes get saved to your repo, never the archive itself. Re-import a newer archive any time; activities you already have are kept.</p></div></div>
@@ -74,7 +75,14 @@ export function render(el) {
   };
   el.querySelector('#sync').addEventListener('click', (e) => dispatch(e.target, {}, 'Sync started. Refresh in 1–2 minutes.'));
   el.querySelector('#full').addEventListener('click', (e) => confirm('Re-download your full history?') && dispatch(e.target, { full_sync: 'true' }, 'Full sync started.'));
-  el.querySelector('#regen').addEventListener('click', (e) => dispatch(e.target, { regenerate_feedback: 'true' }, 'Regenerating feedback…'));
+  el.querySelector('#regen').addEventListener('click', (e) => {
+    if (!store.encrypted) return dispatch(e.target, { regenerate_feedback: 'true' }, 'Regenerating feedback…');
+    // Encrypted data can't be read by the GitHub Action (unless it has the passphrase), so do it here.
+    for (const a of store.activities) a.feedback = generateFeedback(a, store.activities, JSON.parse(store.publishedPlans));
+    setImported(store.activities, store.meta);
+    toast('Feedback regenerated. Click Save in the banner to publish it.', 6000);
+  });
+  bindPrivacy(el);
 
   el.querySelector('#archive').addEventListener('change', async (e) => {
     const file = e.target.files[0];
@@ -116,6 +124,62 @@ export function render(el) {
   showRun();
 }
 
+// ---- privacy: encrypt the owner's data ----------------------------------------
+function privacyCard() {
+  if (store.encrypted) {
+    return `<section class="card">
+      <div class="card-head"><div><h2>Privacy: encrypted 🔒</h2><p class="muted small">Your activities, routes and plans are stored encrypted. Visitors and friends only see the “use your own Strava data” page. This device is unlocked and remembers your passphrase.</p></div></div>
+      <div class="row"><button class="btn" id="lock-device">Lock this device</button></div>
+      <p class="muted small">Lock a shared or borrowed computer when you're done. You'll need the passphrase to unlock it again.</p>
+    </section>`;
+  }
+  return `<section class="card" style="grid-column: 1 / -1">
+    <div class="card-head"><div><h2>Privacy: your data is public</h2><p class="muted small">Anyone with the link can see your training and full GPS routes, and anyone can download the data files from the repo. Set a passphrase to encrypt them. Afterwards, visitors and friends only see the “use your own Strava data” page, and you unlock your own view once per device.</p></div></div>
+    <form id="enc" class="stack" style="gap:12px;max-width:520px">
+      <label class="field">New passphrase<input type="password" name="p1" autocomplete="new-password" minlength="10" required /></label>
+      <div class="pass-meter" aria-hidden="true"><div></div></div>
+      <label class="field">Type it again<input type="password" name="p2" autocomplete="new-password" required /></label>
+      <p class="muted small">Use at least 10 characters. A few random words works well. <b>Save it in your password manager: if you forget it, the data can't be recovered</b> (you'd re-import your Strava export instead).</p>
+      <div class="row"><button class="btn primary" ${isConfigured() ? '' : 'disabled'}>Encrypt my data</button><span id="enc-status" class="small muted" role="status">${isConfigured() ? '' : 'Connect GitHub above first.'}</span></div>
+    </form>
+  </section>`;
+}
+
+function bindPrivacy(el) {
+  el.querySelector('#lock-device')?.addEventListener('click', () => {
+    if (!confirm('Lock this device? You will need your passphrase to see your training here again.')) return;
+    lockDevice();
+    location.hash = '#/';
+    location.reload();
+  });
+  const form = el.querySelector('#enc');
+  if (!form) return;
+  const meter = form.querySelector('.pass-meter > div');
+  form.p1.addEventListener('input', () => {
+    const v = form.p1.value, kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^\w]/, /\s/].filter((r) => r.test(v)).length;
+    const score = Math.min(1, v.length / 20 + kinds * 0.08);
+    meter.style.width = `${Math.round(score * 100)}%`;
+    meter.style.background = score > 0.75 ? 'var(--good)' : score > 0.45 ? 'var(--warning)' : 'var(--critical)';
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const st = el.querySelector('#enc-status');
+    if (form.p1.value !== form.p2.value) { st.textContent = '✗ The two passphrases don’t match.'; return; }
+    if (store.pendingImport || store.dirty) { st.textContent = '✗ Save or discard your unsaved changes (banner at the top) first.'; return; }
+    const btn = form.querySelector('button');
+    btn.disabled = true;
+    try {
+      await enableEncryption(form.p1.value, (t) => (st.textContent = t));
+      st.textContent = '✓ Encrypted. The site redeploys in about 2 minutes.';
+      toast('Your data is now encrypted. The public files are being replaced.', 6000);
+      setTimeout(() => location.reload(), 2500);
+    } catch (err) {
+      st.textContent = `✗ ${err.message}`;
+      btn.disabled = false;
+    }
+  });
+}
+
 /** Settings for someone using the site with their own data (stored in this browser). */
 function renderLocal(el) {
   const n = store.activities.length;
@@ -140,9 +204,9 @@ function renderLocal(el) {
         <div class="row"><button class="btn" id="backup" ${n ? '' : 'disabled'}>Download backup</button></div>
       </section>
       <section class="card">
-        <div class="card-head"><div><h2>Leave “your own data” mode</h2><p class="muted small">Switch this browser back to the site owner's training. You can keep your data here for later, or delete it.</p></div></div>
+        <div class="card-head"><div><h2>Leave “your own data” mode</h2><p class="muted small">Stop using your data in this browser. You can keep it here for later, or delete it.</p></div></div>
         <div class="row">
-          <button class="btn" id="leave">Switch back, keep my data</button>
+          <button class="btn" id="leave">Leave, keep my data</button>
           <button class="btn danger" id="delete">Delete my data from this device</button>
         </div>
       </section>

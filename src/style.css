@@ -416,3 +416,8 @@ a.rv-hl:hover { text-decoration: none; border-color: var(--axis); }
   .map-panel.collapsed .big { font-size: 1.15rem; }
   .map-panel { bottom: 12px; }
 }
+#nav[hidden] { display: none !important; }
+body.no-nav { padding-bottom: 0; }
+.unlock form { max-width: 440px; }
+.pass-meter { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.pass-meter > div { height: 100%; width: 0; transition: width .2s; background: var(--critical); }
