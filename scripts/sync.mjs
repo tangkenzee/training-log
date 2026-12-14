@@ -73,6 +73,7 @@ async function main() {
       polyline: a.polyline ?? old?.polyline ?? null,
       map_checked: a.map_checked || old?.map_checked || undefined,
       feedback: old?.feedback,
+      synced_at: old?.synced_at || (reset ? undefined : new Date().toISOString()),
     });
   }
 

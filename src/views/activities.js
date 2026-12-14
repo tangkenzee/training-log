@@ -33,7 +33,8 @@ const PAGE = 25;
 
 export function render(el, [focusId]) {
   let shown = PAGE, query = '', kind = 'all';
-  const newIds = new Set(store.meta.new_ids || []);
+  const recent = Date.now() - 3 * 86400000;
+  const newIds = new Set([...(store.meta.new_ids || []), ...store.activities.filter((a) => a.synced_at && Date.parse(a.synced_at) > recent).map((a) => a.id)]);
 
   el.innerHTML = `
     <div class="page-head">
