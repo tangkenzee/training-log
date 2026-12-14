@@ -15,11 +15,12 @@ export function applyPrefs() {
 }
 
 /** A labelled on/off switch for stat nerd mode. Bind it with bindNerdSwitch. */
-export function nerdSwitchHtml(note = 'Show every chart, table and extra number.') {
-  return `<label class="nerd-switch">
+/** Without a note it's the compact version that sits in a page header. */
+export function nerdSwitchHtml(note = '') {
+  return `<label class="nerd-switch${note ? '' : ' compact'}" title="Show every chart, table and extra number">
     <input type="checkbox" role="switch" data-nerd ${isNerd() ? 'checked' : ''} />
     <span class="nerd-track" aria-hidden="true"></span>
-    <span><b>I’m a stat nerd 🤓</b><span class="muted small">${note}</span></span>
+    <span><b>I’m a stat nerd 🤓</b>${note ? `<span class="muted small">${note}</span>` : ''}</span>
   </label>`;
 }
 

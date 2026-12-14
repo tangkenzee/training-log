@@ -75,8 +75,11 @@ export function render(el) {
           <h1>${store.account?.name ? `${escapeHtml(store.account.name.split(' ')[0])}'s training` : store.meta.athlete?.name ? `${escapeHtml(store.meta.athlete.name.split(' ')[0])}'s training` : 'Your training'}</h1>
           <div class="muted small">${store.activities.length} activities and counting, since ${fmtDate(localDate(store.activities[0]))}</div>
         </div>
-        <div class="seg" role="group" aria-label="Activity type">
-          ${groups.map((g) => `<button aria-pressed="${g === group}" data-group="${g}">${g === 'All' ? 'All' : g + 's'}</button>`).join('')}
+        <div class="row head-tools">
+          ${nerdSwitchHtml()}
+          <div class="seg" role="group" aria-label="Activity type">
+            ${groups.map((g) => `<button aria-pressed="${g === group}" data-group="${g}">${g === 'All' ? 'All' : g + 's'}</button>`).join('')}
+          </div>
         </div>
       </div>
 
@@ -124,8 +127,7 @@ export function render(el) {
           <div id="pbs"></div>
         </section>
       </div>
-      ${enabled('review') ? `<p class="muted small dash-more nerd-only">Month-by-month totals, how far you usually go and when you train are in <a href="#/review">Year in review</a>.</p>` : ''}
-      <div class="page-foot">${nerdSwitchHtml('Show every chart, table and extra number.')}</div>`;
+      ${enabled('review') ? `<p class="muted small dash-more nerd-only">Month-by-month totals, how far you usually go and when you train are in <a href="#/review">Year in review</a>.</p>` : ''}`;
     unmountRaces = mountRaces(el.querySelector('#races'));
     bindNerdSwitch(el);
 

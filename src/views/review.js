@@ -38,7 +38,8 @@ export function render(el, [yearParam]) {
     <div class="review">
       <div class="page-head">
         <div><h1>Year in review</h1><div class="muted small">Your ${escapeHtml(year)}${soFar ? ' so far' : ''}. Look at you go.</div></div>
-        <div class="row">
+        <div class="row head-tools">
+          ${nerdSwitchHtml()}
           <div class="seg" role="group" aria-label="Year">${years.slice(0, 5).map((y) => `<button data-year="${y}" aria-pressed="${y === year}">${y}</button>`).join('')}</div>
           ${hasRuns ? `<div class="seg" role="group" aria-label="Activities">${['Run', 'All'].map((f) => `<button data-focus="${f}" aria-pressed="${f === focus}">${f === 'Run' ? 'Runs' : 'Everything'}</button>`).join('')}</div>` : ''}
         </div>
@@ -129,7 +130,6 @@ export function render(el, [yearParam]) {
         <div><h2>Share your year</h2><p class="muted small">A poster-sized image (1080×1350) of your year, ready for Instagram or stories.</p></div>
         <button class="btn primary" id="poster">Download image</button>
       </section>
-      <div class="page-foot">${nerdSwitchHtml('Show the calendar, monthly and weekly patterns, and the year-on-year comparison.')}</div>
       `}
     </div>
     <div class="rv-tip" id="tip" hidden></div>`;

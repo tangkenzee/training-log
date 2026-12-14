@@ -44,6 +44,7 @@ function renderLanding(el) {
           <li><span class="lp-n">2</span><div><b>Drop the file in.</b><p>It's read right here on your device. Nothing is uploaded to us.</p></div></li>
           <li><span class="lp-n">3</span><div><b>Explore.</b><p>Your routes, your trends, feedback on every run and your year in review.</p></div></li>
         </ol>
+        <p class="lp-guide">Stuck? <a href="#/help">See the step-by-step guide</a>, including how to do it on a phone.</p>
       </section>
 
       <p class="lp-privacy">Your data stays yours. Signing in saves it to a file in <b>your own Google Drive</b>, and the site can’t see anything else there. <a href="privacy.html">Privacy policy</a></p>

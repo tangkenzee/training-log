@@ -12,10 +12,12 @@ import * as plans from './views/plans.js';
 import * as settings from './views/settings.js';
 import * as start from './views/start.js';
 import * as review from './views/review.js';
+import * as help from './views/help.js';
 import { enabled } from './features.js';
 import { applyPrefs } from './lib/prefs.js';
 
-const routes = { '': dashboard, map: heatmap, activities, plans, settings, start, review };
+// Plans is out of the menu but still reachable by link (races link to a matching plan).
+const routes = { '': dashboard, map: heatmap, activities, plans, settings, start, review, help };
 const app = document.getElementById('app');
 let cleanup = null;
 
@@ -74,7 +76,7 @@ let lastSig = '';
 function route() {
   let [name = '', ...params] = location.hash.replace(/^#\/?/, '').split('/');
   // Nothing imported yet: everything leads to the welcome / setup page.
-  if (!hasData() && !isDemo() && name !== 'start' && name !== 'settings') { location.replace('#/start'); return; }
+  if (!hasData() && !isDemo() && name !== 'start' && name !== 'settings' && name !== 'help') { location.replace('#/start'); return; }
   if (routes[name]?.feature && !enabled(routes[name].feature)) name = '';
   const view = routes[name] || dashboard;
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.getAttribute('href') === `#/${name}`));
