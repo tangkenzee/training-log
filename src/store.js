@@ -12,6 +12,7 @@
 import { idbGet, idbSet, idbDelete } from './lib/localdb.js';
 import { mergeActivities } from './lib/merge.js';
 import { generateFeedback } from './lib/feedback.js';
+import { cleanData, cleanActivities, cleanPlans, cleanRaces } from './lib/sanitize.js';
 import { mergeData, emptyData } from './lib/syncmerge.js';
 import * as drive from './lib/drive.js';
 
@@ -39,7 +40,7 @@ export function onChange(fn) {
 const emit = () => store.listeners.forEach((fn) => fn());
 
 function apply(rec) {
-  record = { ...emptyData(), deleted_plans: [], deleted_races: [], remote: null, dirty: false, ...rec };
+  record = { ...emptyData(), deleted_plans: [], deleted_races: [], remote: null, dirty: false, ...cleanData(rec) };
   store.activities = [...(record.activities || [])].sort((a, b) => a.start_date.localeCompare(b.start_date));
   store.meta = record.meta || {};
   store.plans = record.plans || [];
@@ -90,6 +91,7 @@ async function persist() {
 
 /** Replace plans (saved straight away). */
 export function setPlans(plans) {
+  plans = cleanPlans(plans);
   const ids = new Set(plans.map((p) => p.id));
   record.deleted_plans = [...new Set([...(record.deleted_plans || []), ...store.plans.filter((p) => !ids.has(p.id)).map((p) => p.id)])];
   store.plans = plans;
@@ -100,6 +102,7 @@ export function setPlans(plans) {
 
 /** Replace races (saved straight away). */
 export function setRaces(races) {
+  races = cleanRaces(races);
   const ids = new Set(races.map((r) => r.id));
   record.deleted_races = [...new Set([...(record.deleted_races || []), ...store.races.filter((r) => !ids.has(r.id)).map((r) => r.id)])];
   store.races = races;
@@ -231,14 +234,14 @@ export async function importFile(file, say = () => {}) {
   if (/\.json$/i.test(file.name)) {
     const data = JSON.parse(await file.text());
     if (!Array.isArray(data.activities)) throw new Error("That file isn't a Training Log backup.");
-    incoming = data.activities;
-    if (Array.isArray(data.plans) && data.plans.length) extra.plans = data.plans;
-    if (Array.isArray(data.races) && data.races.length) extra.races = data.races;
+    incoming = cleanActivities(data.activities);
+    if (Array.isArray(data.plans) && data.plans.length) extra.plans = cleanPlans(data.plans);
+    if (Array.isArray(data.races) && data.races.length) extra.races = cleanRaces(data.races);
   } else {
     say('Loading…');
     const { parseArchive } = await import('./lib/archive.js');
     const res = await parseArchive(file, say);
-    incoming = res.activities;
+    incoming = cleanActivities(res.activities);
     extra.withGps = res.withGps;
     extra.failed = res.failed;
   }

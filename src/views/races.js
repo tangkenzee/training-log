@@ -29,12 +29,12 @@ export function mountRaces(box) {
             ${planLink(next)}
           </div>
           <div class="race-actions">
-            <button class="btn" data-edit="${next.id}">Edit</button>
+            <button class="btn" data-edit="${escapeHtml(next.id)}">Edit</button>
             <button class="btn" data-add>Add a race</button>
           </div>
         </div>
         ${later.length ? `<ul class="race-list">${later.map((r) => `
-          <li><button class="race-row" data-edit="${r.id}">
+          <li><button class="race-row" data-edit="${escapeHtml(r.id)}">
             <span class="race-row-name">${escapeHtml(r.name)}</span>
             <span class="muted">${fmtDate(r.date)}</span>
             <span class="race-row-days">${countdownText(daysUntil(r, day))}</span>
@@ -71,7 +71,7 @@ const distanceName = (km) => RACE_DISTANCES.find(([v]) => Number(v) === km)?.[1]
 
 function planLink(race) {
   const plan = store.plans.find((p) => p.race_date === race.date);
-  return plan ? `<a class="small" href="#/plans/${plan.id}">Training plan: ${escapeHtml(plan.name)}</a>` : '';
+  return plan ? `<a class="small" href="#/plans/${encodeURIComponent(plan.id)}">Training plan: ${escapeHtml(plan.name)}</a>` : '';
 }
 
 function pastHtml(past) {
@@ -79,7 +79,7 @@ function pastHtml(past) {
     const a = resultFor(r, store.activities);
     const result = a ? `${formatTime(a.moving_time)} <span class="muted">· ${fmtKm(a.distance)}</span>` : '<span class="muted">No activity that day</span>';
     const vsGoal = a && r.goal_time ? (a.moving_time <= r.goal_time ? ' <span class="race-goal hit">Goal hit</span>' : '') : '';
-    return `<li><button class="race-row" data-edit="${r.id}">
+    return `<li><button class="race-row" data-edit="${escapeHtml(r.id)}">
       <span class="race-row-name">${escapeHtml(r.name)}</span>
       <span class="muted">${fmtDate(r.date)}</span>
       <span class="race-row-days">${result}${vsGoal}</span>
