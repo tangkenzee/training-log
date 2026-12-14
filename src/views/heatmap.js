@@ -9,15 +9,17 @@ import { cssVar } from '../lib/charts.js';
 export const fullBleed = true;
 
 const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+// Only providers that need no API key. (CARTO's basemaps now answer "API key required".)
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
 const BASEMAPS = {
-  dark: { name: 'Dark', url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', subdomains: 'abcd', attribution: `${OSM} &copy; <a href="https://carto.com/attributions">CARTO</a>`, dark: true },
-  light: { name: 'Light', url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', subdomains: 'abcd', attribution: `${OSM} &copy; <a href="https://carto.com/attributions">CARTO</a>` },
+  dark: { name: 'Dark', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM, dark: true, filter: 'invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.4)' },
   streets: { name: 'Streets', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM },
-  satellite: { name: 'Satellite', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics', dark: true, maxZoom: 18 },
+  grey: { name: 'Grey', url: `${ESRI}/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`, attribution: 'Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors', maxZoom: 16 },
+  satellite: { name: 'Satellite', url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics', dark: true, maxZoom: 18 },
 };
-// If a provider fails (blocked, down, rate-limited), try the next one from a different host.
-const FALLBACK = { dark: ['streets', 'satellite'], light: ['streets', 'satellite'], streets: ['satellite', 'light'], satellite: ['streets', 'light'] };
-const BASEMAP_KEY = 'tl.basemap';
+// If a provider fails (blocked, down, rate-limited), try one on a different host.
+const FALLBACK = { dark: ['grey', 'satellite'], streets: ['grey', 'satellite'], grey: ['dark', 'satellite'], satellite: ['dark', 'grey'] };
+const BASEMAP_KEY = 'tl.basemap.v2';
 
 /** Group activities into regions by where they start (≈25 km cells). */
 function regionsOf(items) {
@@ -102,10 +104,11 @@ export function render(el) {
       }
     });
     tiles.addTo(map).bringToBack();
+    tiles.getContainer().style.filter = b.filter || '';
     el.querySelector('.map-wrap').classList.toggle('on-light', !b.dark);
   };
   const saved = localStorage.getItem(BASEMAP_KEY);
-  setBase(BASEMAPS[saved] ? saved : light ? 'light' : 'dark');
+  setBase(BASEMAPS[saved] ? saved : light ? 'streets' : 'dark');
   baseSelect.addEventListener('change', () => { tried = new Set(); localStorage.setItem(BASEMAP_KEY, baseSelect.value); setBase(baseSelect.value); draw(); });
   const renderer = L.canvas({ padding: 0.5, tolerance: 6 });
   let layer = L.layerGroup().addTo(map);
