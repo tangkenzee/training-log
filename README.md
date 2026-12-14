@@ -50,7 +50,7 @@ request their own Strava export and drop the zip in. It's built for non-technica
 - Their data is processed and stored **only in their own browser** (IndexedDB). Nothing reaches this repo.
 - They can update it by dropping in a newer export, back it up or move it between devices, or delete it.
 - New features can be tried on my view first. `src/features.js` controls what friends see
-  (for example, `review: { owner: true, friends: false }`).
+  (set `friends: false` on a feature to keep it to my view while testing).
 
 ## Under the hood
 

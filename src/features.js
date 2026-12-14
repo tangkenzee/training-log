@@ -2,7 +2,7 @@
 // sharing link (#/start) with their own data in their browser.
 // To release a feature to friends, set `friends: true` and redeploy.
 export const FEATURES = {
-  review: { owner: true, friends: false },
+  review: { owner: true, friends: true },
 };
 
 export function enabled(name, local) {
