@@ -19,9 +19,11 @@
     "vite": "^8.4.3"
   },
   "dependencies": {
+    "@maplibre/maplibre-gl-leaflet": "^0.1.4",
     "chart.js": "^4.6.3",
     "fflate": "^0.8.4",
     "fit-file-parser": "^6.2.12",
-    "leaflet": "^1.9.4"
+    "leaflet": "^1.9.4",
+    "maplibre-gl": "^6.22.0"
   }
 }

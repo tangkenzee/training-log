@@ -3,5 +3,6 @@ import { defineConfig } from 'vite';
 // Relative base so the build works at https://<user>.github.io/<repo>/
 export default defineConfig({
   base: './',
-  build: { outDir: 'dist', chunkSizeWarningLimit: 1000 },
+  worker: { format: 'es' },
+  build: { outDir: 'dist', chunkSizeWarningLimit: 1200 },
 });

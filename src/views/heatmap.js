@@ -10,16 +10,20 @@ export const fullBleed = true;
 
 const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 // Only providers that need no API key. (CARTO's basemaps now answer "API key required".)
+// Vector maps (OpenFreeMap) are drawn by the browser, so they're sharp on high-DPI screens;
+// raster OSM tiles exist only at standard resolution and look blurry there.
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
+const OFM = '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
 const BASEMAPS = {
-  dark: { name: 'Dark', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM, dark: true, filter: 'invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85) saturate(0.4)' },
-  streets: { name: 'Streets', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM },
-  grey: { name: 'Grey', url: `${ESRI}/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`, attribution: 'Tiles &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors', maxZoom: 16 },
-  satellite: { name: 'Satellite', url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics', dark: true, maxZoom: 18 },
+  dark: { name: 'Dark', vector: 'https://tiles.openfreemap.org/styles/dark', attribution: OFM, dark: true },
+  light: { name: 'Light', vector: 'https://tiles.openfreemap.org/styles/positron', attribution: OFM },
+  streets: { name: 'Streets', vector: 'https://tiles.openfreemap.org/styles/liberty', attribution: OFM },
+  satellite: { name: 'Satellite', url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics', dark: true, maxZoom: 19 },
+  osm: { name: 'Classic (OSM, not high-res)', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM },
 };
-// If a provider fails (blocked, down, rate-limited), try one on a different host.
-const FALLBACK = { dark: ['grey', 'satellite'], streets: ['grey', 'satellite'], grey: ['dark', 'satellite'], satellite: ['dark', 'grey'] };
-const BASEMAP_KEY = 'tl.basemap.v2';
+// If a map fails (blocked, down, no WebGL), try one on a different host.
+const FALLBACK = { dark: ['osm', 'satellite'], light: ['osm', 'satellite'], streets: ['osm', 'satellite'], satellite: ['osm', 'dark'], osm: ['satellite', 'dark'] };
+const BASEMAP_KEY = 'tl.basemap.v3';
 
 /** Group activities into regions by where they start (≈25 km cells). */
 function regionsOf(items) {
@@ -80,35 +84,62 @@ export function render(el) {
   // ---- base map with automatic fallback ------------------------------------
   const msg = el.querySelector('#m-tilemsg');
   const baseSelect = el.querySelector('#m-base');
-  let tiles = null, tried = new Set(), redraw = () => {};
-  const setBase = (key, { auto = false } = {}) => {
+  let tiles = null, tried = new Set(), redraw = () => {}, gen = 0, removed = false;
+  const fail = (key) => {
+    const next = FALLBACK[key].find((k) => !tried.has(k));
+    msg.hidden = false;
+    if (next) {
+      msg.innerHTML = `<span class="muted">The ${BASEMAPS[key].name} map didn't load, so switched to ${BASEMAPS[next].name}.</span>`;
+      setBase(next, { auto: true });
+      redraw();
+    } else {
+      msg.innerHTML = `<b>Map tiles are being blocked.</b> <span class="muted">A content blocker, VPN or network filter is probably stopping them. Try allowing this site, or another network.</span>`;
+    }
+  };
+  async function setBase(key, { auto = false } = {}) {
     const b = BASEMAPS[key];
+    const my = ++gen;
     tried.add(key);
     tiles?.remove();
+    tiles = null;
     baseSelect.value = key;
-    let loaded = 0, failed = 0;
-    tiles = L.tileLayer(b.url, { attribution: b.attribution, subdomains: b.subdomains || 'abc', maxZoom: 19, maxNativeZoom: b.maxZoom || 19, crossOrigin: false });
-    tiles.on('tileload', () => { loaded++; if (!auto) msg.hidden = true; });
-    tiles.on('tileerror', () => {
-      failed++;
-      if (loaded || failed < 4) return;
-      const next = FALLBACK[key].find((k) => !tried.has(k));
-      if (next) {
-        msg.hidden = false;
-        msg.innerHTML = `<span class="muted">${b.name} map tiles didn't load, so switched to ${BASEMAPS[next].name}.</span>`;
-        setBase(next, { auto: true });
-        redraw();
-      } else {
-        msg.hidden = false;
-        msg.innerHTML = `<b>Map tiles are being blocked.</b> <span class="muted">A content blocker, VPN or network filter is probably stopping them. Try allowing this site, or another network.</span>`;
-      }
-    });
-    tiles.addTo(map).bringToBack();
-    tiles.getContainer().style.filter = b.filter || '';
+    if (!auto) msg.hidden = true;
     el.querySelector('.map-wrap').classList.toggle('on-light', !b.dark);
-  };
+
+    if (b.vector) {
+      let layer;
+      try {
+        const { maplibreGL } = await import('../lib/maplibre.js');
+        if (my !== gen || removed) return;
+        layer = maplibreGL({ style: b.vector, attribution: b.attribution, interactive: false });
+        layer.addTo(map);
+      } catch (e) {
+        console.warn('Vector map unavailable:', e);
+        return my === gen && fail(key);
+      }
+      tiles = layer;
+      const gl = layer.getMaplibreMap();
+      let ok = false, errors = 0;
+      gl.on('load', () => { ok = true; });
+      gl.on('error', (e) => {
+        console.warn('Map error:', e?.error?.message || e);
+        if (my !== gen || ok) return;
+        if (++errors >= 3 || /style/i.test(String(e?.error?.message))) { errors = -1e9; fail(key); }
+      });
+      // A style that never loads (blocked request) shows no error in some browsers.
+      setTimeout(() => { if (my === gen && !ok && !removed) fail(key); }, 8000);
+      return;
+    }
+
+    let loaded = 0, failed = 0;
+    const t = L.tileLayer(b.url, { attribution: b.attribution, maxZoom: 19, maxNativeZoom: b.maxZoom || 19 });
+    t.on('tileload', () => { loaded++; });
+    t.on('tileerror', () => { if (++failed >= 4 && !loaded && my === gen) { failed = -1e9; fail(key); } });
+    t.addTo(map).bringToBack();
+    tiles = t;
+  }
   const saved = localStorage.getItem(BASEMAP_KEY);
-  setBase(BASEMAPS[saved] ? saved : light ? 'streets' : 'dark');
+  setBase(BASEMAPS[saved] ? saved : light ? 'light' : 'dark');
   baseSelect.addEventListener('change', () => { tried = new Set(); localStorage.setItem(BASEMAP_KEY, baseSelect.value); setBase(baseSelect.value); draw(); });
   const renderer = L.canvas({ padding: 0.5, tolerance: 6 });
   let layer = L.layerGroup().addTo(map);
@@ -144,5 +175,5 @@ export function render(el) {
   redraw = draw;
   draw();
   setTimeout(() => map.invalidateSize(), 0);
-  return () => map.remove();
+  return () => { removed = true; map.remove(); };
 }
