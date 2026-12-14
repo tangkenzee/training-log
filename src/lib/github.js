@@ -38,7 +38,13 @@ async function gh(path, opts = {}) {
   return res.status === 204 ? null : res.json();
 }
 
-const b64 = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(str)));
+/** UTF-8 → base64, in chunks: spreading a multi-MB byte array into one call overflows the stack. */
+export function b64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
 
 export async function commitFile(path, content, message) {
   const s = getSettings();

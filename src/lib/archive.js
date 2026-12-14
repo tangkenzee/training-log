@@ -126,7 +126,7 @@ export function trackStats(tr) {
     elapsed_time: t.length > 1 ? Math.round((t[t.length - 1] - t[0]) / 1000) : 0,
     gain,
     avgHr: hrs.length ? hrs.reduce((s, h) => s + h, 0) / hrs.length : null,
-    maxHr: hrs.length ? Math.max(...hrs) : null,
+    maxHr: hrs.length ? hrs.reduce((m, h) => (h > m ? h : m), 0) : null,
     start: t[0] ?? null,
   };
 }
