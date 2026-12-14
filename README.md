@@ -1,115 +1,99 @@
 # Training Log
 
-A personal training dashboard, hosted free on GitHub Pages. It pulls your activities from
-a **Strava export** (free), **intervals.icu**, or the **Strava API** and gives you:
+My personal running dashboard, built from my Strava history and hosted free on GitHub Pages.
 
-- **Heatmap** of every GPS route you've recorded, filterable by sport and year
-- **Stats & charts**: weekly and monthly volume, pace trend, distance distribution, training days, personal bests
-- **Training plans**: generate a progressive plan for a 5K/10K/half/marathon, edit any workout, and track completion
-- **Automatic feedback** on every new activity: PRs, pace vs. similar runs, aerobic efficiency, mileage spikes, plan adherence, streaks and milestones
+**Live site:** <https://tangkenzee.github.io/training-log/>
 
-Until you connect an account, the site shows synthetic demo data.
+It turns a Strava data export into a private-feeling training site: where I've run, how my
+training is trending, what my plan says I should do next, and a note on every activity.
+There's no server and no database. It's a static site plus a few JSON files in this repo.
 
-## How it works
+## What's in it
+
+| Page | What it shows |
+| --- | --- |
+| **Dashboard** | This week / month / year at a glance, weekly volume, pace trend, monthly comparison with last year, distance mix, training days and personal bests |
+| **Heatmap** | Every GPS route layered on a sharp vector map (dark, light, streets or satellite), filterable by sport and year, with a list of places I've run |
+| **Activities** | Every activity with its route, stats and automatic feedback. Filter by type, date, distance and feedback, sort by distance, time, pace or climbing, and see totals for whatever is filtered |
+| **Plans** | Generates a progressive 5K → marathon plan (about 10% build, cut-back weeks, taper). Every workout is editable, and each run is checked against the plan for that day |
+| **Year in review** | A Strava-Wrapped-style recap: totals and fun equivalents, all routes drawn together, a calendar heatmap, streaks, monthly bars, time-of-day rhythm, highlights, favourite spots and laps, go-to routes, countries and states run in, the year against last year, and a downloadable poster |
+| **Settings** | Import a newer export, save to the repo, regenerate feedback |
+
+**Automatic feedback** is rule-based (no AI service). It covers personal records and milestones, pace against similar runs, heart-rate efficiency, mileage spikes, easy days run too hard, plan adherence and suspected GPS glitches.
+
+## How data gets in
 
 ```
-Strava export zip ─► parsed in your browser ─► committed to public/data/
-GitHub Action (every 2 h, or "Sync now")
-  └─ scripts/sync.mjs ── intervals.icu / Strava API ──► new activities
-       ├─ generates feedback for each new activity (src/lib/feedback.js)
-       ├─ commits public/data/*.json
-       └─ builds the site and deploys it to GitHub Pages
-Browser
-  └─ static site reads public/data/*.json
-       └─ plan edits are committed back via the GitHub API (your token, stored in your browser)
+Strava "Download your data" zip
+  └─ dropped into Settings → Import (parsed in the browser: GPX, TCX, FIT; gzipped or not)
+       └─ "Save to repo" commits public/data/activities.json + meta.json
+            └─ GitHub Action runs the tests, builds and deploys to Pages (about 2 min)
 ```
 
-No server and no database. Your API credentials live only in GitHub Actions secrets.
+- Only activity summaries and simplified routes are kept. The archive itself is never uploaded.
+- Re-importing a newer export adds new activities and keeps existing ones. Activities are de-duplicated by start time and distance.
+- Plans live in `public/data/plans.json` and are edited on the site.
+- Saving from the site uses a fine-grained GitHub token (this repo only, *Contents* and *Actions* read & write). It's stored only in the browser.
 
-> **Privacy:** GitHub Pages sites are public, even when the repo is private, and this site
-> publishes your full GPS routes, including where they start and end. Anyone with the URL
-> can see where you run. The page is marked `noindex`, but treat the URL as public.
+**Coming later:** automatic syncing through intervals.icu once I switch to a Coros watch.
+The code is already here (`scripts/sync.mjs`, `scripts/sources/`). The setup steps and trade-offs are tracked in
+[#1](https://github.com/tangkenzee/training-log/issues/1).
 
-## 1. Deploy
+> **Privacy:** GitHub Pages sites are public. This one publishes full GPS routes, including where they
+> start and end. The page is marked `noindex`, but treat the URL as public.
 
-1. Create a new GitHub repository (for example `training-log`) and push this code to `main`.
-2. In the repo, go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
-3. The **Sync & deploy** workflow runs on push. Your site will be at
-   `https://<your-username>.github.io/<repo>/`.
+## Friends can use it too
 
-## 2. Get your data in
+Anyone can open **[/#/start](https://tangkenzee.github.io/training-log/#/start)** (or the link in the footer),
+request their own Strava export and drop the zip in. It's built for non-technical people:
 
-Three ways. They can be combined: activities are de-duplicated by start time, so an imported
-history and a live source merge cleanly.
+- Their data is processed and stored **only in their own browser** (IndexedDB). Nothing reaches this repo.
+- They can update it by dropping in a newer export, back it up or move it between devices, or delete it.
+- New features can be tried on my view first. `src/features.js` controls what friends see
+  (for example, `review: { owner: true, friends: false }`).
 
-### Option A: Import your Strava export (free, any device)
+## Under the hood
 
-1. On strava.com go to **Settings → My Account → Download or Delete Your Account → Request your archive**.
-   Strava emails you a zip, usually within a few hours.
-2. On the site, open **Settings → Import Strava export** and choose the zip. It's parsed **in your browser**
-   (GPX, TCX and FIT, gzipped or not). Only activity summaries and simplified routes are kept; the archive
-   itself is never uploaded.
-3. Click **Save to repo** in the banner (needs the GitHub token from step 3), or **Download files** and upload
-   `activities.json` and `meta.json` to `public/data/` on GitHub.
+- **Vite** + vanilla JavaScript modules and hash routing. No framework.
+- **Chart.js** for charts, **Leaflet** + **MapLibre GL** for the heatmap.
+- **fflate** and **fit-file-parser** to read the export in the browser.
+- **IndexedDB** for friends' data.
+- **GitHub Actions** for tests, the optional scheduled sync, build and Pages deploy.
+- Country and state lookups are **offline**: simplified Natural Earth boundaries ship with the site
+  (`public/geo`, built once by `scripts/build-geo.mjs`), so locations are never sent to a geocoding service.
 
-This is a snapshot. To add newer runs, request a fresh archive and import it again; existing activities are kept.
+```
+src/
+  main.js            router, nav, banners
+  features.js        feature flags (owner vs friends)
+  store.js           loading/saving data (repo or browser)
+  views/             one file per page
+  lib/               pure logic: stats, feedback, plans, filters, review, places, geo, archive parsing
+scripts/             sync, demo data, boundary-data builder
+public/data/         my activities, plans and sync metadata
+public/geo/          offline country / state boundaries
+test/                node --test suites (run in CI before every deploy)
+```
 
-### Option B: intervals.icu (free, automatic)
-
-Best if your watch syncs to intervals.icu **directly** (Coros, Garmin, Polar, Suunto, Wahoo, or uploads).
-
-1. In intervals.icu, connect your watch account, then go to **Settings → Developer Settings** and copy your **API key**.
-2. Add the repo secret `INTERVALS_API_KEY` (and optionally `INTERVALS_ATHLETE_ID`, e.g. `i12345`).
-
-New activities then sync every 2 hours, with feedback.
-
-> ⚠️ intervals.icu **cannot return activities it imported from Strava**: they come back as empty
-> stubs because of Strava's API terms. Those are skipped. Use Option A for that history.
-
-### Option C: Strava API (requires a Strava subscription)
-
-Strava limits API applications to subscribers. If you subscribe, create an app at
-<https://www.strava.com/settings/api> (Authorization Callback Domain: `localhost`), get a refresh token
-with `STRAVA_CLIENT_ID=… STRAVA_CLIENT_SECRET=… npm run auth`, and add the secrets `STRAVA_CLIENT_ID`,
-`STRAVA_CLIENT_SECRET` and `STRAVA_REFRESH_TOKEN`. Optionally add `GH_SECRETS_TOKEN` (a fine-grained token
-with Secrets read & write) so a rotated refresh token is saved automatically.
-
-## 3. Enable editing from the site (plans and "Sync now")
-
-Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) limited to
-**only this repository**, with **Contents: read & write** and **Actions: read & write**. Paste it on
-the site's **Settings** page. It's stored only in that browser's localStorage.
-
-Without a token you can still edit plans. **Publish** then downloads `plans.json`; commit it to
-`public/data/` yourself.
-
-## Share it with a friend (no setup for them)
-
-Send them **https://<your-username>.github.io/<repo>/#/start**, or they can click *Use this with your own
-Strava data* in the footer. The page walks them through requesting their Strava export and dropping in the zip.
-
-- Their data is processed and stored **only in their browser** (IndexedDB). Nothing reaches your repo, and
-  you can't see it. Unlike the owner's view, their routes are not published anywhere.
-- Updates are manual: they drop in a newer export, and activities they already have are kept.
-- Data is per device and browser. **Settings → Download backup** and **Restore a backup** move it between devices.
-- **Settings → Switch back / Delete my data** returns that browser to your published data.
-
-## Local development
+## Running it locally
 
 ```bash
 npm install
-npm run demo   # regenerate demo data
-npm run dev    # http://localhost:5173
+npm run dev     # http://localhost:5173
+```
+
+```bash
 npm test
 ```
 
-To sync real data locally, export the same environment variables as the secrets and run `npm run sync`.
+```bash
+npm run build
+```
 
-## Notes
+`npm run demo` writes synthetic demo data if you want to work without real activities.
 
-- GitHub pauses scheduled workflows in repos with no activity for 60 days. The sync's own data
-  commits count as activity whenever you have new activities. If it's ever paused, re-enable it
-  in the Actions tab.
-- **Regenerate feedback** (on the Settings page) recomputes feedback for all activities, for example
-  after you add a plan covering past dates.
-- Map tiles © OpenStreetMap contributors and © CARTO. Strava data is shown with "Powered by Strava".
+## Credits
+
+Base maps © [OpenFreeMap](https://openfreemap.org) / © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors;
+satellite imagery © Esri. Boundaries from [Natural Earth](https://www.naturalearthdata.com) (public domain).
+Activity data from my Strava export.

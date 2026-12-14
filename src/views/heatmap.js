@@ -49,7 +49,8 @@ export function render(el) {
   el.innerHTML = `
     <div class="map-wrap">
       <div id="map" role="region" aria-label="Heatmap of your routes"></div>
-      <aside class="map-panel">
+      <aside class="map-panel${matchMedia('(max-width: 720px)').matches ? ' collapsed' : ''}">
+        <button class="map-toggle" type="button" aria-label="Show or hide map options">Options</button>
         <div>
           <h2>Heatmap</h2>
           <div class="muted small">Every GPS route, layered. Brighter = more often.</div>
@@ -72,6 +73,12 @@ export function render(el) {
         </div>
       </aside>
     </div>`;
+
+  const panel = el.querySelector('.map-panel');
+  const toggle = el.querySelector('.map-toggle');
+  const syncToggle = () => { toggle.textContent = panel.classList.contains('collapsed') ? 'Options' : 'Hide'; toggle.setAttribute('aria-expanded', !panel.classList.contains('collapsed')); };
+  toggle.addEventListener('click', () => { panel.classList.toggle('collapsed'); syncToggle(); });
+  syncToggle();
 
   if (!withGps.length) {
     el.querySelector('.map-panel').insertAdjacentHTML('beforeend', '<p class="muted small">No activities with GPS data yet.</p>');

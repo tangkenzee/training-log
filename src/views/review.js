@@ -1,11 +1,14 @@
 // "Year in review": a story-style summary of a year of training, plus a shareable poster.
 import { store } from '../store.js';
-import { yearReview, yearsWithData, routeArt } from '../lib/review.js';
+import { yearReview, yearsWithData, routeArt, focusFilter } from '../lib/review.js';
 import { fmtDate, fmtDuration, fmtNum, fmtPace, paceOf, escapeHtml } from '../lib/format.js';
 import { localDate, addDays, weekStart, today } from '../lib/dates.js';
 import { groupOf, typeOf } from '../lib/activity-types.js';
 import { routeSvg } from './activities.js';
 import { cssVar } from '../lib/charts.js';
+import { favouriteSpots, goToRoutes, startOf, metres } from '../lib/places.js';
+import { whereAll, flag } from '../lib/geo.js';
+import { decode } from '../lib/polyline.js';
 
 export const feature = 'review';
 
@@ -63,6 +66,13 @@ export function render(el, [yearParam]) {
         <div class="card-head"><div><h2>Your year in lines</h2><p class="muted small">${r.topArea.length} ${actNoun(focus, r.topArea.length)} in your main area${r.areas > 1 ? ` · ${r.areas} different areas explored` : ''}</p></div></div>
         <div id="art"></div>
       </section>
+
+      <section class="card" id="where">
+        <div class="card-head"><div><h2>Where you ran</h2><p class="muted small">Countries and states or regions, worked out on this device from where each ${actNoun(focus, 1)} started.</p></div></div>
+        <div id="where-body" class="muted small">Working out where you've been…</div>
+      </section>
+
+      ${spotsHtml(r, focus)}
 
       <section class="card">
         <div class="card-head"><div><h2>Every day of ${escapeHtml(year)}</h2><p class="muted small">Each square is a day, coloured by distance.</p></div>
@@ -130,6 +140,103 @@ export function render(el, [yearParam]) {
   el.querySelector('#dows').innerHTML = dowSvg(r.rhythm.dows);
   el.querySelector('#poster').addEventListener('click', () => downloadPoster(r, art, soFar));
   bindTips(el);
+  fillWhere(el.querySelector('#where-body'), r, year, focus);
+}
+
+// ---- places ----------------------------------------------------------------
+function spotsHtml(r, focus) {
+  const spots = favouriteSpots(r.acts);
+  const routes = goToRoutes(r.acts).slice(0, 3);
+  if (!spots.length && !routes.length) return '';
+  const n = (x) => actNoun(focus, x);
+  const osm = (at) => `https://www.openstreetmap.org/?mlat=${at[0].toFixed(5)}&mlon=${at[1].toFixed(5)}#map=16/${at[0].toFixed(5)}/${at[1].toFixed(5)}`;
+  const top = spots[0];
+  return `<section class="card">
+    <div class="card-head"><div><h2>Your spots</h2><p class="muted small">The places you keep coming back to. A pass is each separate time you went through, so every lap of a loop counts.</p></div></div>
+    ${top ? `<div class="rv-spot-hero">
+      ${spotArt(r.acts, top.at)}
+      <div>
+        <div class="rv-kicker">Favourite spot</div>
+        <div class="rv-spot-big">${fmtNum(top.passes)}<span> passes</span></div>
+        <p>You went through here on <b>${top.acts} ${n(top.acts)}</b>${top.most > 1 ? `, and did up to <b>${top.most} laps</b> in one go (${escapeHtml(top.mostAct.name)}, ${fmtDate(localDate(top.mostAct), { day: 'numeric', month: 'short' })})` : ''}.</p>
+        <p class="small"><a href="${osm(top.at)}" target="_blank" rel="noopener">See this spot on a map ↗</a></p>
+      </div>
+    </div>` : ''}
+    ${spots.length > 1 ? `<div class="rv-spot-list">${spots.slice(1).map((s, i) => `<div class="rv-spot-row">${spotArt(r.acts, s.at, 72)}<div><b>${fmtNum(s.passes)} passes</b> on ${s.acts} ${n(s.acts)}${s.most > 1 ? ` · up to ${s.most} laps` : ''}<div class="small"><a href="${osm(s.at)}" target="_blank" rel="noopener">Spot #${i + 2} on a map ↗</a></div></div></div>`).join('')}</div>` : ''}
+    ${routes.length ? `<h3 class="rv-sub">Go-to routes</h3>
+    <div class="rv-routes">${routes.map((g) => `<a class="rv-route" href="#/activities/${encodeURIComponent(g.best.id)}">
+      <div class="rv-hl-thumb">${routeSvg(g.rep.polyline, 64)}</div>
+      <div><b>${g.count}×</b> <span class="muted">· ${km(g.typical, 1)} km</span>
+        <div class="muted small">${fmtNum(g.distance / 1000, 0)} km in total${focus === 'Run' ? ` · best ${fmtPace(paceOf(g.best))}` : ''} · last ${fmtDate(g.last, { day: 'numeric', month: 'short' })}</div></div>
+    </a>`).join('')}</div>` : ''}
+  </section>`;
+}
+
+/** Every track near `at`, clipped to a circle, with the spot pinned in the middle. */
+function spotArt(acts, at, size = 200, radius = 700) {
+  const k = Math.cos((at[0] * Math.PI) / 180);
+  const scale = (size / 2 - 6) / (radius / 111320);
+  const xy = (p) => [size / 2 + (p[1] - at[1]) * k * scale, size / 2 - (p[0] - at[0]) * scale];
+  const paths = [];
+  for (const a of acts) {
+    if (!a.polyline) continue;
+    let d = '', pen = false;
+    for (const p of decode(a.polyline)) {
+      if (metres(p, at) > radius) { pen = false; continue; }
+      const [x, y] = xy(p);
+      d += `${pen ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`;
+      pen = true;
+    }
+    if (d) paths.push(d);
+  }
+  return `<svg class="rv-spot-art" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">
+    <circle cx="${size / 2}" cy="${size / 2}" r="${size / 2 - 1}" class="bg"/>
+    ${paths.map((d) => `<path d="${d}"/>`).join('')}
+    <circle cx="${size / 2}" cy="${size / 2}" r="${Math.max(4, size / 28)}" class="pin"/>
+  </svg>`;
+}
+
+async function fillWhere(box, r, year, focus) {
+  try {
+    const f = focusFilter(focus);
+    const before = store.activities.filter((a) => f(a) && localDate(a) < `${year}-01-01`);
+    const pts = [...r.acts, ...before].map(startOf);
+    const res = await whereAll(pts);
+    if (!box.isConnected) return;
+    const now = res.slice(0, r.acts.length), then = res.slice(r.acts.length);
+    const seenC = new Set(then.filter(Boolean).map((x) => x.country));
+    const seenS = new Set(then.filter(Boolean).map((x) => `${x.country}|${x.state}`));
+    const countries = new Map();
+    now.forEach((x, i) => {
+      if (!x) return;
+      const c = countries.get(x.country) || { code: x.country, name: x.countryName, count: 0, states: new Map() };
+      c.count++;
+      const st = c.states.get(x.state) || { name: x.state, type: x.stateType, count: 0, isNew: !seenS.has(`${x.country}|${x.state}`) };
+      st.count++;
+      c.states.set(x.state, st);
+      countries.set(x.country, c);
+    });
+    if (!countries.size) { box.textContent = 'No GPS locations this year.'; return; }
+    const list = [...countries.values()].sort((a, b) => b.count - a.count);
+    const nStates = list.reduce((s, c) => s + c.states.size, 0);
+    const newC = list.filter((c) => !seenC.has(c.code));
+    const newS = list.flatMap((c) => [...c.states.values()].filter((s) => s.isNew && seenC.has(c.code)));
+    const anyBefore = then.some(Boolean);
+    box.classList.remove('muted', 'small');
+    box.innerHTML = `
+      <div class="rv-where-stats">
+        <div><b>${list.length}</b><span>${list.length === 1 ? 'country' : 'countries'}</span></div>
+        <div><b>${nStates}</b><span>states & regions</span></div>
+        ${anyBefore ? `<div><b>${newC.length + newS.length}</b><span>new to you this year</span></div>` : ''}
+      </div>
+      <ul class="rv-countries">${list.map((c) => `<li>
+        <div class="rv-country"><span class="rv-flag" aria-hidden="true">${flag(c.code)}</span><b>${escapeHtml(c.name)}</b>${anyBefore && !seenC.has(c.code) ? '<span class="chip new">New</span>' : ''}<span class="muted small">${c.count} ${actNoun(focus, c.count)}</span></div>
+        <div class="rv-states">${[...c.states.values()].sort((a, b) => b.count - a.count).map((s) => `<span class="chip${anyBefore && s.isNew ? ' fresh' : ''}" title="${escapeHtml(s.type)}">${escapeHtml(s.name)} · ${s.count}</span>`).join('')}</div>
+      </li>`).join('')}</ul>`;
+  } catch (err) {
+    box.textContent = 'Couldn’t work out locations right now.';
+    console.warn(err);
+  }
 }
 
 // ---------------------------------------------------------------------------
