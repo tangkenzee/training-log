@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import * as strava from './sources/strava.mjs';
 import * as intervals from './sources/intervals.mjs';
 import { generateFeedback } from '../src/lib/feedback.js';
+import { mergeActivities } from '../src/lib/merge.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataDir = path.join(root, 'public', 'data');
@@ -44,8 +45,8 @@ async function main() {
   fs.mkdirSync(dataDir, { recursive: true });
   const [name, source] = pickSource();
   if (!source) {
-    log('No data source configured (set STRAVA_* or INTERVALS_API_KEY secrets). Keeping existing data.');
-    summary('### Sync skipped\nNo Strava or intervals.icu credentials configured. The site is showing existing (demo) data.');
+    log('No API source configured (STRAVA_* or INTERVALS_API_KEY secrets). Keeping existing data.');
+    summary('### Sync skipped\nNo Strava API or intervals.icu credentials configured. Existing data (demo or imported archive) is kept.');
     output('new_count', 0);
     return;
   }
@@ -53,31 +54,26 @@ async function main() {
   const meta = readJson('meta.json', {});
   const store = readJson('activities.json', { activities: [] });
   const plans = readJson('plans.json', { plans: [] }).plans || [];
-  const reset = meta.demo || meta.source !== name || env.FULL_SYNC === '1';
-  const existing = new Map(reset ? [] : store.activities.map((a) => [a.id, a]));
+  const full = env.FULL_SYNC === '1';
+  // Demo data is always dropped. A full sync re-downloads this source's activities but keeps
+  // activities from other sources (e.g. an imported Strava archive).
+  let kept = meta.demo ? [] : store.activities;
+  if (full) kept = kept.filter((a) => a.source !== name);
 
   // Re-fetch the last 3 days too, to pick up edits (renames, crops) of recent activities.
-  const latest = [...existing.values()].reduce((m, a) => (a.start_date > m ? a.start_date : m), '');
+  const latest = kept.filter((a) => a.source === name).reduce((m, a) => (a.start_date > m ? a.start_date : m), '');
   const since = latest ? new Date(new Date(latest).getTime() - 3 * 86400000) : null;
-  log(`Syncing from ${name} ${since ? `since ${since.toISOString()}` : '(full history)'}${reset && meta.demo ? ' (replacing demo data)' : ''}`);
+  log(`Syncing from ${name} ${since ? `since ${since.toISOString()}` : '(full history)'}${meta.demo ? ' (replacing demo data)' : ''}`);
 
-  const haveMap = new Set([...existing.values()].filter((a) => a.polyline || a.map_checked).map((a) => a.id));
+  const haveMap = new Set(kept.filter((a) => a.polyline || a.map_checked).map((a) => a.id));
   const res = await source.fetchActivities(env, since, log, haveMap);
 
-  const newIds = [];
-  for (const a of res.activities) {
-    const old = existing.get(a.id);
-    if (!old) newIds.push(a.id);
-    existing.set(a.id, {
-      ...a,
-      polyline: a.polyline ?? old?.polyline ?? null,
-      map_checked: a.map_checked || old?.map_checked || undefined,
-      feedback: old?.feedback,
-      synced_at: old?.synced_at || (reset ? undefined : new Date().toISOString()),
-    });
-  }
+  // Don't flag a first-ever import as "new" (that would badge the whole history).
+  const merged = mergeActivities(kept, res.activities, { markNew: kept.length > 0 });
+  const newIds = merged.newIds;
+  if (merged.duplicates) log(`  skipped ${merged.duplicates} activities already present from another source`);
 
-  const all = [...existing.values()].sort((a, b) => a.start_date.localeCompare(b.start_date));
+  const all = merged.all;
   const regen = env.REGENERATE_FEEDBACK === '1';
   let generated = 0;
   for (const a of all) {

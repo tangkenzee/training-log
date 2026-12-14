@@ -1,4 +1,6 @@
-import { store, toast } from '../store.js';
+import { store, toast, setImported } from '../store.js';
+import { mergeActivities } from '../lib/merge.js';
+import { generateFeedback } from '../lib/feedback.js';
 import { getSettings, saveSettings, testAccess, triggerSync, latestRun, isConfigured } from '../lib/github.js';
 import { fmtDate, escapeHtml } from '../lib/format.js';
 
@@ -37,6 +39,14 @@ export function render(el) {
           <button class="btn" id="regen" ${isConfigured() ? '' : 'disabled'} title="Recompute feedback for every activity, e.g. after changing plans">Regenerate feedback</button>
         </div>
       </section>
+      <section class="card" style="grid-column: 1 / -1">
+        <div class="card-head"><div><h2>Import Strava export</h2>
+          <p class="muted small">Free alternative to the Strava API. On strava.com go to <b>Settings → My Account → Download or Delete Your Account → Request your archive</b>. Strava emails you a zip (usually within a few hours). Choose it below. It's read <b>entirely in this browser</b>: only the activity summaries and simplified routes get saved to your repo, never the archive itself. Re-import a newer archive any time; activities you already have are kept.</p></div></div>
+        <div class="row">
+          <label class="btn primary" style="cursor:pointer">Choose export_….zip<input type="file" id="archive" accept=".zip,application/zip" hidden /></label>
+          <span id="imp-status" class="small muted"></span>
+        </div>
+      </section>
     </div>`;
 
   const status = el.querySelector('#gh-status');
@@ -63,6 +73,34 @@ export function render(el) {
   el.querySelector('#sync').addEventListener('click', (e) => dispatch(e.target, {}, 'Sync started. Refresh in 1–2 minutes.'));
   el.querySelector('#full').addEventListener('click', (e) => confirm('Re-download your full history?') && dispatch(e.target, { full_sync: 'true' }, 'Full sync started.'));
   el.querySelector('#regen').addEventListener('click', (e) => dispatch(e.target, { regenerate_feedback: 'true' }, 'Regenerating feedback…'));
+
+  el.querySelector('#archive').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const st = el.querySelector('#imp-status');
+    const say = (t) => { st.textContent = t; };
+    try {
+      say('Loading parser…');
+      const { parseArchive } = await import('../lib/archive.js');
+      const res = await parseArchive(file, say);
+      if (!res.activities.length) throw new Error('No activities found in this archive.');
+      say('Generating feedback…');
+      await new Promise((r) => setTimeout(r, 30));
+      const base = store.meta.demo ? [] : store.activities;
+      const merged = mergeActivities(base, res.activities, { markNew: base.length > 0 });
+      for (const a of merged.all) if (!a.feedback) a.feedback = generateFeedback(a, merged.all, store.plans);
+      setImported(merged.all, {
+        ...(store.meta.demo ? {} : store.meta),
+        source: 'strava-archive', demo: false, last_sync: new Date().toISOString(), count: merged.all.length,
+        new_ids: merged.newIds.slice(-20), partial: false, athlete: store.meta.demo ? null : store.meta.athlete,
+      });
+      toast(`Imported ${merged.newIds.length} new activities (${res.withGps} with GPS). Review the site, then click Save in the banner.`, 7000);
+      say(`✓ ${res.activities.length} activities read, ${merged.newIds.length} new, ${merged.duplicates} duplicates skipped${res.failed ? `, ${res.failed} files unreadable (kept without a route)` : ''}.`);
+    } catch (err) {
+      say(`✗ ${err.message}`);
+    }
+    e.target.value = '';
+  });
 
   async function showRun() {
     if (!isConfigured()) return;

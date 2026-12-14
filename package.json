@@ -20,6 +20,8 @@
   },
   "dependencies": {
     "chart.js": "^4.6.3",
+    "fflate": "^0.8.4",
+    "fit-file-parser": "^6.2.12",
     "leaflet": "^1.9.4"
   }
 }
