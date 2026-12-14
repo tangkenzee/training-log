@@ -1,6 +1,6 @@
 # Training Log
 
-A free training dashboard for anyone with a Strava account, built as a static site on GitHub Pages.
+A free training dashboard for anyone with a Strava account.
 
 **Live site:** <https://tangkenzee.github.io/training-log/>
 
