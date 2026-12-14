@@ -8,11 +8,16 @@ import { cssVar } from '../lib/charts.js';
 
 export const fullBleed = true;
 
-const TILES = {
-  dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-  light: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const BASEMAPS = {
+  dark: { name: 'Dark', url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', subdomains: 'abcd', attribution: `${OSM} &copy; <a href="https://carto.com/attributions">CARTO</a>`, dark: true },
+  light: { name: 'Light', url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', subdomains: 'abcd', attribution: `${OSM} &copy; <a href="https://carto.com/attributions">CARTO</a>` },
+  streets: { name: 'Streets', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: OSM },
+  satellite: { name: 'Satellite', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics', dark: true, maxZoom: 18 },
 };
-const ATTRIB = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// If a provider fails (blocked, down, rate-limited), try the next one from a different host.
+const FALLBACK = { dark: ['streets', 'satellite'], light: ['streets', 'satellite'], streets: ['satellite', 'light'], satellite: ['streets', 'light'] };
+const BASEMAP_KEY = 'tl.basemap';
 
 /** Group activities into regions by where they start (≈25 km cells). */
 function regionsOf(items) {
@@ -48,6 +53,10 @@ export function render(el) {
         <label class="field">Year
           <select id="m-year"><option value="all">All time</option>${years.map((y) => `<option>${y}</option>`).join('')}</select>
         </label>
+        <label class="field">Base map
+          <select id="m-base">${Object.entries(BASEMAPS).map(([k, b]) => `<option value="${k}">${b.name}</option>`).join('')}</select>
+        </label>
+        <div id="m-tilemsg" class="small" hidden></div>
         <label class="field">Line intensity
           <input type="range" id="m-op" min="0.08" max="0.9" step="0.02" value="${opacity}" />
         </label>
@@ -65,7 +74,39 @@ export function render(el) {
   const light = matchMedia('(prefers-color-scheme: light)').matches;
   const map = L.map(el.querySelector('#map'), { preferCanvas: true, zoomControl: false, worldCopyJump: true }).setView([20, 0], 2);
   L.control.zoom({ position: 'topright' }).addTo(map);
-  L.tileLayer(light ? TILES.light : TILES.dark, { attribution: ATTRIB, subdomains: 'abcd', maxZoom: 19, detectRetina: true }).addTo(map);
+
+  // ---- base map with automatic fallback ------------------------------------
+  const msg = el.querySelector('#m-tilemsg');
+  const baseSelect = el.querySelector('#m-base');
+  let tiles = null, tried = new Set(), redraw = () => {};
+  const setBase = (key, { auto = false } = {}) => {
+    const b = BASEMAPS[key];
+    tried.add(key);
+    tiles?.remove();
+    baseSelect.value = key;
+    let loaded = 0, failed = 0;
+    tiles = L.tileLayer(b.url, { attribution: b.attribution, subdomains: b.subdomains || 'abc', maxZoom: 19, maxNativeZoom: b.maxZoom || 19, crossOrigin: false });
+    tiles.on('tileload', () => { loaded++; if (!auto) msg.hidden = true; });
+    tiles.on('tileerror', () => {
+      failed++;
+      if (loaded || failed < 4) return;
+      const next = FALLBACK[key].find((k) => !tried.has(k));
+      if (next) {
+        msg.hidden = false;
+        msg.innerHTML = `<span class="muted">${b.name} map tiles didn't load, so switched to ${BASEMAPS[next].name}.</span>`;
+        setBase(next, { auto: true });
+        redraw();
+      } else {
+        msg.hidden = false;
+        msg.innerHTML = `<b>Map tiles are being blocked.</b> <span class="muted">A content blocker, VPN or network filter is probably stopping them. Try allowing this site, or another network.</span>`;
+      }
+    });
+    tiles.addTo(map).bringToBack();
+    el.querySelector('.map-wrap').classList.toggle('on-light', !b.dark);
+  };
+  const saved = localStorage.getItem(BASEMAP_KEY);
+  setBase(BASEMAPS[saved] ? saved : light ? 'light' : 'dark');
+  baseSelect.addEventListener('change', () => { tried = new Set(); localStorage.setItem(BASEMAP_KEY, baseSelect.value); setBase(baseSelect.value); draw(); });
   const renderer = L.canvas({ padding: 0.5, tolerance: 6 });
   let layer = L.layerGroup().addTo(map);
   let first = true;
@@ -73,7 +114,7 @@ export function render(el) {
   const draw = () => {
     layer.clearLayers();
     const items = withGps.filter((x) => (group === 'All' || groupOf(x.a) === group) && (year === 'all' || localDate(x.a).startsWith(year)));
-    const color = light ? '#d9581a' : '#ff7a2f';
+    const color = el.querySelector('.map-wrap').classList.contains('on-light') ? '#d9581a' : '#ff7a2f';
     for (const it of items) {
       L.polyline(it.pts, { renderer, color, weight: 2, opacity, lineCap: 'round', lineJoin: 'round', interactive: true })
         .bindPopup(() => `<b>${escapeHtml(it.a.name)}</b><br><span style="color:${cssVar('--text-secondary')}">${fmtDate(localDate(it.a))} · ${fmtKm(it.a.distance)} · ${fmtDuration(it.a.moving_time)}</span><br><a href="#/activities/${encodeURIComponent(it.a.id)}">Feedback →</a>`)
@@ -97,8 +138,8 @@ export function render(el) {
   el.querySelector('#m-year').addEventListener('change', (e) => { year = e.target.value; draw(); });
   el.querySelector('#m-op').addEventListener('input', (e) => { opacity = Number(e.target.value); layer.eachLayer((l) => l.setStyle({ opacity })); });
 
+  redraw = draw;
   draw();
-  // Region names via reverse geocoding are deliberately not used (no third-party lookups of your locations).
   setTimeout(() => map.invalidateSize(), 0);
   return () => map.remove();
 }
