@@ -1,0 +1,407 @@
+{
+  "plans": [
+    {
+      "id": "plan_mxnel84hpmtj",
+      "name": "Spring half marathon",
+      "goal": "half",
+      "race_date": "2027-02-14",
+      "start_date": "2026-11-09",
+      "notes": "Generated: 4 runs/week, starting at ~30 km/week, peak ~45 km/week. (Demo plan: delete or edit it once you connect your account.)",
+      "created_at": "2026-12-14T15:04:14.177Z",
+      "workouts": [
+        {
+          "id": "w_mxnel8496it0",
+          "date": "2026-11-10",
+          "type": "tempo",
+          "distance_km": 5.5,
+          "description": "2 km warm-up, 2 km at comfortably-hard (threshold) pace, 2 km cool-down"
+        },
+        {
+          "id": "w_mxnel84a1fee",
+          "date": "2026-11-11",
+          "type": "easy",
+          "distance_km": 8,
+          "description": "Easy, relaxed effort"
+        },
+        {
+          "id": "w_mxnel84a7zlp",
+          "date": "2026-11-13",
+          "type": "easy",
+          "distance_km": 8,
+          "description": "Easy, relaxed effort"
+        },
+        {
+          "id": "w_mxnel84awfpi",
+          "date": "2026-11-15",
+          "type": "long",
+          "distance_km": 9,
+          "description": "Conversational pace. Practise fuelling on runs over 90 min."
+        },
+        {
+          "id": "w_mxnel84a3h45",
+          "date": "2026-11-17",
+          "type": "intervals",
+          "distance_km": 5.5,
+          "description": "Warm-up, 4×400–800 m at Half marathon pace with equal jog recovery, cool-down"
+        },
+        {
+          "id": "w_mxnel84av4gi",
+          "date": "2026-11-18",
+          "type": "easy",
+          "distance_km": 8,
+          "description": "Easy, finish with 6×20s strides"
+        },
+        {
+          "id": "w_mxnel84a1q9l",
+          "date": "2026-11-20",
+          "type": "easy",
+          "distance_km": 8,
+          "description": "Easy, finish with 6×20s strides"
+        },
+        {
+          "id": "w_mxnel84acwcc",
+          "date": "2026-11-22",
+          "type": "long",
+          "distance_km": 9.5,
+          "description": "Conversational pace. Practise fuelling on runs over 90 min."
+        },
+        {
+          "id": "w_mxnel84a92z5",
+          "date": "2026-11-24",
+          "type": "tempo",
+          "distance_km": 6,
+          "description": "2 km warm-up, 2 km at comfortably-hard (threshold) pace, 2 km cool-down"
+        },
+        {
+          "id": "w_mxnel84abpb7",
+          "date": "2026-11-25",
+          "type": "easy",
+          "distance_km": 8.5,
+          "description": "Easy, relaxed effort"
+        },
+        {
+          "id": "w_mxnel84akeia",
+          "date": "2026-11-27",
+          "type": "easy",
+          "distance_km": 8.5,
+          "description": "Easy, relaxed effort"
+        },
+        {
+          "id": "w_mxnel84a63gj",
+          "date": "2026-11-29",
+          "type": "long",
+          "distance_km": 10,
+          "description": "Conversational pace. Practise fuelling on runs over 90 min."
+        },
+        {
+          "id": "w_mxnel84avqkf",
+          "date": "2026-12-01",
+          "type": "intervals",
+          "distance_km": 5,
+          "description": "Warm-up, 4×400–800 m at Half marathon pace with equal jog recovery, cool-down"
+        },
+        {
+          "id": "w_mxnel84a61lv",
+          "date": "2026-12-02",
+          "type": "easy",
+          "distance_km": 7,
+          "description": "Easy, finish with 6×20s strides"
+        },
+        {
+          "id": "w_mxnel84axncl",
+          "date": "2026-12-04",
+          "type": "easy",
+          "distance_km": 7,
+          "description": "Easy, finish with 6×20s strides"
+        },
+        {
+          "id": "w_mxnel84aq0tt",
+          "date": "2026-12-06",
+          "type": "long",
+          "distance_km": 8,
+          "description": "Conversational pace. Practise fuelling on runs over 90 min."
+        },
+        {
+          "id": "w_mxnel84aduq3",
+          "date": "2026-12-08",
+          "type": "tempo",
+          "distance_km": 6.5,
+          "description": "2 km warm-up, 2.5 km at comfortably-hard (threshold) pace, 2 km cool-down"
+        },
+        {
+          "id": "w_mxnel84aggsr",
+          "date": "2026-12-09",
+          "type": "easy",
+          "distance_km": 9,
+          "description": "Easy, relaxed effort"
+        },
+        {
+          "id": "w_mxnel84aoxsc",
+          "date": "2026-12-11",
+          "type": "easy",
+          "distance_km": 9,
+          "description": "Easy, relaxed effort"
+        },
+        {
+          "id": "w_mxnel84a00si",
+          "date": "2026-12-13",
+          "type": "long",
+          "distance_km": 10.5,
+          "description": "Conversational pace. Practise fuelling on runs over 90 min."
+        },
+        {
+          "id": "w_mxnel84a2tgx",
+          "date": "2026-12-15",
+          "type": "intervals",
+          "distance_km": 6.5,
+          "description": "Warm-up, 5×400–800 m at Half marathon pace with equal jog recovery, cool-down"
+        },
+        {
+          "id": "w_mxnel84aoa0f",
+          "date": "2026-12-16",
+          "type": "easy",
+          "distance_km": 9.5,
+          "description": "Easy, finish with 6×20s strides"
+        },
+        {
+          "id": "w_mxnel84a9y8w",
+          "date": "2026-12-18",
+          "type": "easy",
+          "distance_km": 9.5,
+          "description": "Easy, finish with 6×20s strides"
+        },
+        {
+          "id": "w_mxnel84ayjfx",
+          "date": "2026-12-20",
+          "type": "long",
+          "distance_km": 11,
+          "description": "Conversational pace. Practise fuelling on runs over 90 min."
+        },
+        {
+          "id": "w_mxnel84a3g4k",
+          "date": "2026-12-22",
+          "type": "tempo",
+          "distance_km": 7,
+          "description": "2 km warm-up, 3 km at comfortably-hard (threshold) pace, 2 km cool-down"
+        },
+        {
+          "id": "w_mxnel84ai00w",
+          "date": "2026-12-23",
+          "type": "easy",
+          "distance_km": 10,
+          "description": "Easy, relaxed effort"
+        },
+        {
+          "id": "w_mxnel84axs3h",
+          "date": "2026-12-25",
+          "type": "easy",
+          "distance_km": 10,
+          "description": "Easy, relaxed effort"
+        },
+        {
+          "id": "w_mxnel84adx9c",
+          "date": "2026-12-27",
+          "type": "long",
+          "distance_km": 11.5,
+          "description": "Conversational pace. Practise fuelling on runs over 90 min."
+        },
+        {
+          "id": "w_mxnel84ai908",
+          "date": "2026-12-29",
+          "type": "intervals",
+          "distance_km": 5.5,
+          "description": "Warm-up, 4×400–800 m at Half marathon pace with equal jog recovery, cool-down"
+        },
+        {
+          "id": "w_mxnel84apwms",
+          "date": "2026-12-30",
+          "type": "easy",
+          "distance_km": 8,
+          "description": "Easy, finish with 6×20s strides"
+        },
+        {
+          "id": "w_mxnel84adrb6",
+          "date": "2027-01-01",
+          "type": "easy",
+          "distance_km": 8,
+          "description": "Easy, finish with 6×20s strides"
+        },
+        {
+          "id": "w_mxnel84adjcu",
+          "date": "2027-01-03",
+          "type": "long",
+          "distance_km": 9.5,
+          "description": "Conversational pace. Practise fuelling on runs over 90 min."
+        },
+        {
+          "id": "w_mxnel84axgt0",
+          "date": "2027-01-05",
+          "type": "tempo",
+          "distance_km": 7.5,
+          "description": "2 km warm-up, 3.5 km at comfortably-hard (threshold) pace, 2 km cool-down"
+        },
+        {
+          "id": "w_mxnel84aipaz",
+          "date": "2027-01-06",
+          "type": "easy",
+          "distance_km": 10.5,
+          "description": "Easy, relaxed effort"
+        },
+        {
+          "id": "w_mxnel84aso6q",
+          "date": "2027-01-08",
+          "type": "easy",
+          "distance_km": 10.5,
+          "description": "Easy, relaxed effort"
+        },
+        {
+          "id": "w_mxnel84amjhu",
+          "date": "2027-01-10",
+          "type": "long",
+          "distance_km": 12.5,
+          "description": "Conversational pace. Practise fuelling on runs over 90 min."
+        },
+        {
+          "id": "w_mxnel84arwwt",
+          "date": "2027-01-12",
+          "type": "intervals",
+          "distance_km": 7.5,
+          "description": "Warm-up, 6×400–800 m at Half marathon pace with equal jog recovery, cool-down"
+        },
+        {
+          "id": "w_mxnel84aew5n",
+          "date": "2027-01-13",
+          "type": "easy",
+          "distance_km": 11,
+          "description": "Easy, finish with 6×20s strides"
+        },
+        {
+          "id": "w_mxnel84aslg8",
+          "date": "2027-01-15",
+          "type": "easy",
+          "distance_km": 11,
+          "description": "Easy, finish with 6×20s strides"
+        },
+        {
+          "id": "w_mxnel84anwp6",
+          "date": "2027-01-17",
+          "type": "long",
+          "distance_km": 12.5,
+          "description": "Conversational pace. Practise fuelling on runs over 90 min."
+        },
+        {
+          "id": "w_mxnel84agkib",
+          "date": "2027-01-19",
+          "type": "tempo",
+          "distance_km": 8,
+          "description": "2 km warm-up, 4 km at comfortably-hard (threshold) pace, 2 km cool-down"
+        },
+        {
+          "id": "w_mxnel84ab5ud",
+          "date": "2027-01-20",
+          "type": "easy",
+          "distance_km": 11.5,
+          "description": "Easy, relaxed effort"
+        },
+        {
+          "id": "w_mxnel84ac1pc",
+          "date": "2027-01-22",
+          "type": "easy",
+          "distance_km": 11.5,
+          "description": "Easy, relaxed effort"
+        },
+        {
+          "id": "w_mxnel84akggl",
+          "date": "2027-01-24",
+          "type": "long",
+          "distance_km": 13,
+          "description": "Conversational pace. Practise fuelling on runs over 90 min."
+        },
+        {
+          "id": "w_mxnel84av9ya",
+          "date": "2027-01-26",
+          "type": "intervals",
+          "distance_km": 8,
+          "description": "Warm-up, 6×400–800 m at Half marathon pace with equal jog recovery, cool-down"
+        },
+        {
+          "id": "w_mxnel84a95n5",
+          "date": "2027-01-27",
+          "type": "easy",
+          "distance_km": 11.5,
+          "description": "Easy, finish with 6×20s strides"
+        },
+        {
+          "id": "w_mxnel84amiyj",
+          "date": "2027-01-29",
+          "type": "easy",
+          "distance_km": 11.5,
+          "description": "Easy, finish with 6×20s strides"
+        },
+        {
+          "id": "w_mxnel84a8ifi",
+          "date": "2027-01-31",
+          "type": "long",
+          "distance_km": 13.5,
+          "description": "Conversational pace. Practise fuelling on runs over 90 min."
+        },
+        {
+          "id": "w_mxnel84a15qe",
+          "date": "2027-02-02",
+          "type": "tempo",
+          "distance_km": 5,
+          "description": "2 km warm-up, 2 km at comfortably-hard (threshold) pace, 2 km cool-down"
+        },
+        {
+          "id": "w_mxnel84a7xjs",
+          "date": "2027-02-03",
+          "type": "easy",
+          "distance_km": 7,
+          "description": "Easy, relaxed effort"
+        },
+        {
+          "id": "w_mxnel84a9t2k",
+          "date": "2027-02-05",
+          "type": "easy",
+          "distance_km": 7,
+          "description": "Easy, relaxed effort"
+        },
+        {
+          "id": "w_mxnel84acktf",
+          "date": "2027-02-07",
+          "type": "long",
+          "distance_km": 8,
+          "description": "Conversational pace. Practise fuelling on runs over 90 min."
+        },
+        {
+          "id": "w_mxnel84aldfg",
+          "date": "2027-02-09",
+          "type": "easy",
+          "distance_km": 5.5,
+          "description": "Easy with 4×20s strides to stay sharp"
+        },
+        {
+          "id": "w_mxnel84a835b",
+          "date": "2027-02-10",
+          "type": "easy",
+          "distance_km": 5.5,
+          "description": "Short and relaxed"
+        },
+        {
+          "id": "w_mxnel84aty3v",
+          "date": "2027-02-12",
+          "type": "easy",
+          "distance_km": 5.5,
+          "description": "Short and relaxed"
+        },
+        {
+          "id": "w_mxnel84ak88p",
+          "date": "2027-02-14",
+          "type": "race",
+          "distance_km": 21,
+          "description": "Half marathon race day. Start conservatively, finish strong."
+        }
+      ]
+    }
+  ]
+}

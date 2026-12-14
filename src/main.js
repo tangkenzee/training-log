@@ -1,8 +1,8 @@
 import './style.css';
 import 'leaflet/dist/leaflet.css';
-import { loadAll, store, onChange, publishPlans, discardDraft, toast, saveImport, isLocal } from './store.js';
-import { isConfigured } from './lib/github.js';
+import { loadAll, store, onChange, hasData, isDemo, syncNow, exitDemo, toast } from './store.js';
 import { escapeHtml } from './lib/format.js';
+import { preloadGoogle } from './lib/drive.js';
 import * as dashboard from './views/dashboard.js';
 import * as heatmap from './views/heatmap.js';
 import * as activities from './views/activities.js';
@@ -18,75 +18,78 @@ let cleanup = null;
 
 function relTime(iso) {
   const mins = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (mins < 1) return 'just now';
   if (mins < 60) return `${mins} min ago`;
   if (mins < 48 * 60) return `${Math.round(mins / 60)} h ago`;
   return `${Math.round(mins / 1440)} days ago`;
 }
 
-function renderChrome() {
-  document.querySelectorAll('#nav [data-feature]').forEach((a) => { a.hidden = !enabled(a.dataset.feature, isLocal()); });
-  const m = store.meta;
-  if (isLocal()) {
-    document.getElementById('sync-status').textContent = store.activities.length ? `Your data · updated ${relTime(m.last_sync)}` : 'Your data';
-    document.getElementById('footer-source').innerHTML = 'Your data is stored only in this browser · from your Strava export · <a href="#/start">Add a newer export</a>';
-    document.getElementById('banner').innerHTML = '';
-    return;
+function accountChip() {
+  if (isDemo()) return `<span class="chip">Demo data</span><button class="link small" data-act="exit-demo">Use my own data</button>`;
+  if (store.mode === 'google') {
+    const a = store.account || {};
+    const s = store.sync;
+    const status = {
+      syncing: '<span class="sync-dot busy"></span>Saving to Drive…',
+      pending: '<span class="sync-dot busy"></span>Saving to Drive…',
+      synced: `<span class="sync-dot ok"></span>Saved to Drive${s.at ? ` · ${relTime(s.at)}` : ''}`,
+      idle: '<span class="sync-dot ok"></span>Google Drive',
+      'needs-auth': '<button class="link small" data-act="sync">Sync with Google Drive</button>',
+      error: `<button class="link small" data-act="sync" title="${escapeHtml(s.error || '')}">Couldn’t sync · Retry</button>`,
+    }[s.state] || '';
+    return `<span class="acct-status">${status}</span><a class="avatar" href="#/settings" title="${escapeHtml(a.email || '')}">${a.picture ? `<img src="${escapeHtml(a.picture)}" alt="" referrerpolicy="no-referrer" />` : escapeHtml((a.name || '?')[0])}</a>`;
   }
-  document.getElementById('sync-status').textContent = m.last_sync ? `${m.demo ? 'Demo data' : 'Synced'} ${relTime(m.last_sync)}` : '';
-  const src = { strava: 'Strava', 'strava-archive': 'Strava export', intervals: 'intervals.icu', demo: 'demo data' }[m.source] || '—';
-  document.getElementById('footer-source').innerHTML =
-    `Data from ${src}${m.source === 'strava' ? ' · Powered by Strava' : ''}${m.athlete?.name && !m.demo ? ` · ${escapeHtml(m.athlete.name)}` : ''} · <a href="#/start">Use this with your own Strava data</a>`;
+  if (store.mode === 'device' && hasData()) return '<a class="small muted" href="#/settings">Saved on this device only</a>';
+  return '';
+}
+
+function renderChrome() {
+  const onboarding = !hasData() && !isDemo();
+  document.querySelectorAll('#nav [data-feature]').forEach((a) => { a.hidden = !enabled(a.dataset.feature); });
+  document.getElementById('nav').hidden = onboarding;
+  document.body.classList.toggle('no-nav', onboarding);
+  const acct = document.getElementById('sync-status');
+  acct.innerHTML = accountChip();
+  acct.querySelector('[data-act=sync]')?.addEventListener('click', () => syncNow().catch((e) => toast(e.message, 6000)));
+  acct.querySelector('[data-act=exit-demo]')?.addEventListener('click', exitDemo);
 
   const banner = document.getElementById('banner');
-  const parts = [];
-  if (m.demo) parts.push(`<div class="banner"><strong>Showing synthetic demo data.</strong><span class="muted">Import your Strava export or connect intervals.icu to replace it.</span><span class="spacer"></span><a class="btn" href="#/settings">Import data</a></div>`);
-  if (store.pendingImport) {
-    parts.push(`<div class="banner"><strong>Imported data isn't saved yet</strong><span class="muted">${isConfigured() ? 'Save to commit it to your repo; the site redeploys in about 2 minutes.' : 'Add a GitHub token in Settings to save straight to the repo, or download the files and upload them to public/data/.'}</span><span class="spacer"></span><button class="btn primary" data-act="save-import">${isConfigured() ? 'Save to repo' : 'Download files'}</button></div>`);
-  }
-  if (store.dirty) {
-    parts.push(`<div class="banner"><strong>Unsaved plan changes</strong><span class="muted">${isConfigured() ? 'Publish to commit them to the repo.' : 'Add a GitHub token in Settings to save to the repo, or download the file.'}</span><span class="spacer"></span><button class="btn" data-act="discard">Discard</button><button class="btn primary" data-act="publish">${isConfigured() ? 'Publish' : 'Download plans.json'}</button></div>`);
-  }
-  banner.innerHTML = parts.join('');
-  banner.querySelector('[data-act=publish]')?.addEventListener('click', async (e) => {
-    e.target.disabled = true;
-    try {
-      const r = await publishPlans();
-      toast(r.committed ? 'Plans committed. The site redeploys in about a minute.' : 'Downloaded plans.json. Commit it to public/data/ in your repo.');
-    } catch (err) {
-      toast(err.message, 6000);
-      e.target.disabled = false;
-    }
-  });
-  banner.querySelector('[data-act=save-import]')?.addEventListener('click', async (e) => {
-    e.target.disabled = true;
-    try {
-      const r = await saveImport();
-      toast(r.committed ? 'Saved. The site redeploys in about 2 minutes.' : 'Downloaded activities.json and meta.json. Upload both to public/data/ in your repo.', 6000);
-    } catch (err) {
-      toast(err.message, 6000);
-      e.target.disabled = false;
-    }
-  });
-  banner.querySelector('[data-act=discard]')?.addEventListener('click', () => confirm('Discard unsaved plan changes?') && discardDraft());
+  banner.innerHTML = isDemo()
+    ? `<div class="banner"><strong>You're looking at demo data.</strong><span class="muted">It's made up, and changes aren't saved.</span><span class="spacer"></span><button class="btn primary" data-act="exit-demo">Use my own Strava data</button></div>`
+    : '';
+  banner.querySelector('[data-act=exit-demo]')?.addEventListener('click', exitDemo);
+
+  document.getElementById('footer-source').innerHTML = store.mode === 'google'
+    ? 'Your data is stored in your browser and in your own Google Drive, never on this site.'
+    : 'Your Strava data is processed in your browser and never uploaded to this site.';
 }
+
+// Re-draw the page when data arrives from Google Drive (but not on every plan edit).
+const dataSig = () => `${store.activities.length}|${store.activities.at(-1)?.id || ''}|${store.meta.last_sync || ''}`;
+let lastSig = '';
 
 function route() {
   let [name = '', ...params] = location.hash.replace(/^#\/?/, '').split('/');
-  // In own-data mode with nothing imported yet, everything leads to the setup steps.
-  if (isLocal() && !store.activities.length && name !== 'start' && name !== 'settings') { location.replace('#/start'); return; }
-  if (routes[name]?.feature && !enabled(routes[name].feature, isLocal())) name = '';
+  // Nothing imported yet: everything leads to the welcome / setup page.
+  if (!hasData() && !isDemo() && name !== 'start' && name !== 'settings') { location.replace('#/start'); return; }
+  if (routes[name]?.feature && !enabled(routes[name].feature)) name = '';
   const view = routes[name] || dashboard;
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.getAttribute('href') === `#/${name}`));
   cleanup?.();
   app.className = view.fullBleed ? 'full' : '';
   app.innerHTML = '';
+  lastSig = dataSig();
   cleanup = view.render(app, params.map(decodeURIComponent)) || null;
   window.scrollTo(0, 0);
 }
 
 await loadAll();
+preloadGoogle();
 renderChrome();
-onChange(renderChrome);
+onChange(() => {
+  renderChrome();
+  if (dataSig() !== lastSig) route();
+});
 window.addEventListener('hashchange', route);
-window.addEventListener('beforeunload', (e) => { if (store.pendingImport) e.preventDefault(); });
+window.addEventListener('beforeunload', (e) => { if (store.sync.state === 'syncing') e.preventDefault(); });
 route();

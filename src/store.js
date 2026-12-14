@@ -1,53 +1,36 @@
-// Loads the JSON data the sync job publishes, and keeps an editable copy of plans.
-// In "local" mode (a friend using the site with their own Strava export) everything is read
-// from and written to IndexedDB in their browser instead of the repo.
-import { commitFile, isConfigured } from './lib/github.js';
+// Where everyone's data lives.
+//
+// Every person's activities, plans and feedback are kept in their own browser (IndexedDB),
+// so the site opens instantly. If they sign in with Google, a copy is also kept in a file in
+// their own Google Drive, so it follows them to other devices and survives clearing the browser.
+// Nothing is stored on this site's server; the site owner never sees anyone's data.
+//
+// Modes:  none   – first visit, nothing yet            (localStorage tl.mode unset)
+//         device – "use without an account"             (tl.mode = 'local')
+//         google – signed in, synced to Google Drive    (tl.mode = 'google', tl.account)
+//         demo   – read-only sample data for this tab   (sessionStorage tl.demo)
 import { idbGet, idbSet, idbDelete } from './lib/localdb.js';
 import { mergeActivities } from './lib/merge.js';
 import { generateFeedback } from './lib/feedback.js';
+import { mergeData, emptyData } from './lib/syncmerge.js';
+import * as drive from './lib/drive.js';
 
-const DRAFT_KEY = 'tl.plansDraft';
 const MODE_KEY = 'tl.mode';
+const ACCOUNT_KEY = 'tl.account';
+const DEMO_KEY = 'tl.demo';
 const DATASET = 'dataset';
-export const store = { activities: [], meta: {}, plans: [], publishedPlans: '[]', dirty: false, pendingImport: false, listeners: new Set() };
 
-export const isLocal = () => localStorage.getItem(MODE_KEY) === 'local';
-const saveLocal = () => idbSet(DATASET, { activities: store.activities, meta: store.meta, plans: store.plans });
+export const store = {
+  activities: [], meta: {}, plans: [],
+  mode: 'none', account: null,
+  sync: { state: 'idle', at: null, error: null }, // idle | pending | syncing | synced | error | needs-auth
+  listeners: new Set(),
+};
+let record = { ...emptyData(), deleted_plans: [], remote: null, dirty: false };
 
-async function getJson(path, fallback) {
-  try {
-    const res = await fetch(`${import.meta.env.BASE_URL}data/${path}?t=${Date.now()}`, { cache: 'no-store' });
-    return res.ok ? await res.json() : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-export async function loadAll() {
-  if (isLocal()) {
-    const d = await idbGet(DATASET).catch(() => null);
-    store.activities = (d?.activities || []).sort((a, b) => a.start_date.localeCompare(b.start_date));
-    store.meta = d?.meta || { source: 'strava-archive', demo: false };
-    store.plans = d?.plans || [];
-    store.publishedPlans = JSON.stringify(store.plans);
-    store.dirty = false;
-    store.pendingImport = false;
-    return;
-  }
-  const [acts, meta, plans] = await Promise.all([getJson('activities.json', { activities: [] }), getJson('meta.json', {}), getJson('plans.json', { plans: [] })]);
-  store.activities = (acts.activities || []).sort((a, b) => a.start_date.localeCompare(b.start_date));
-  store.meta = meta;
-  store.publishedPlans = JSON.stringify(plans.plans || []);
-  const draft = localStorage.getItem(DRAFT_KEY);
-  if (draft && draft !== store.publishedPlans) {
-    store.plans = JSON.parse(draft);
-    store.dirty = true;
-  } else {
-    localStorage.removeItem(DRAFT_KEY);
-    store.plans = plans.plans || [];
-    store.dirty = false;
-  }
-}
+export const hasData = () => store.activities.length > 0;
+export const isDemo = () => store.mode === 'demo';
+export const isSignedIn = () => store.mode === 'google';
 
 export function onChange(fn) {
   store.listeners.add(fn);
@@ -55,73 +38,174 @@ export function onChange(fn) {
 }
 const emit = () => store.listeners.forEach((fn) => fn());
 
-/** Replace plans locally (kept as a draft until published). */
+function apply(rec) {
+  record = { ...emptyData(), deleted_plans: [], remote: null, dirty: false, ...rec };
+  store.activities = [...(record.activities || [])].sort((a, b) => a.start_date.localeCompare(b.start_date));
+  store.meta = record.meta || {};
+  store.plans = record.plans || [];
+}
+
+async function getJson(url, fallback) {
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    return res.ok ? await res.json() : fallback;
+  } catch { return fallback; }
+}
+
+export async function loadAll() {
+  if (sessionStorage.getItem(DEMO_KEY)) {
+    store.mode = 'demo';
+    const base = `${import.meta.env.BASE_URL}demo/`;
+    const [a, m, p] = await Promise.all([getJson(base + 'activities.json', {}), getJson(base + 'meta.json', {}), getJson(base + 'plans.json', {})]);
+    apply({ activities: a.activities || [], meta: m, plans: p.plans || [] });
+    return;
+  }
+  const mode = localStorage.getItem(MODE_KEY);
+  store.mode = mode === 'google' ? 'google' : mode === 'local' ? 'device' : 'none';
+  store.account = store.mode === 'google' ? JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null') : null;
+  apply((await idbGet(DATASET).catch(() => null)) || {});
+  if (store.mode === 'google') {
+    store.sync = { state: record.dirty ? 'pending' : 'idle', at: null, error: null };
+    // Within the same browser session we still have a token: pull/push quietly.
+    if (drive.currentToken()) syncNow({ interactive: false });
+    else store.sync.state = 'needs-auth';
+  }
+}
+
+// ---- saving ----------------------------------------------------------------------
+let pushTimer = null;
+async function persist() {
+  record = { ...record, activities: store.activities, meta: store.meta, plans: store.plans, updated_at: new Date().toISOString() };
+  if (isDemo()) return;
+  if (store.mode === 'none') { localStorage.setItem(MODE_KEY, 'local'); store.mode = 'device'; }
+  if (store.mode === 'google') record.dirty = true;
+  await idbSet(DATASET, record);
+  if (store.mode === 'google') {
+    store.sync = { ...store.sync, state: drive.currentToken() ? 'pending' : 'needs-auth' };
+    clearTimeout(pushTimer);
+    if (drive.currentToken()) pushTimer = setTimeout(() => syncNow({ interactive: false }), 1200);
+  }
+}
+
+/** Replace plans (saved straight away). */
 export function setPlans(plans) {
+  const ids = new Set(plans.map((p) => p.id));
+  record.deleted_plans = [...new Set([...(record.deleted_plans || []), ...store.plans.filter((p) => !ids.has(p.id)).map((p) => p.id)])];
   store.plans = plans;
-  if (isLocal()) {
-    store.publishedPlans = JSON.stringify(plans);
-    store.dirty = false;
-    saveLocal().catch((e) => toast(`Couldn't save: ${e.message}`, 6000));
-    return emit();
-  }
-  const json = JSON.stringify(plans);
-  store.dirty = json !== store.publishedPlans;
-  if (store.dirty) localStorage.setItem(DRAFT_KEY, json);
-  else localStorage.removeItem(DRAFT_KEY);
+  if (isDemo()) { toast('This is demo data, so changes aren’t saved.'); return emit(); }
+  persist().catch((e) => toast(`Couldn't save: ${e.message}`, 6000));
   emit();
 }
 
-export async function publishPlans() {
-  const content = JSON.stringify({ plans: store.plans }, null, 2) + '\n';
-  if (!isConfigured()) {
-    downloadFile('plans.json', content);
-    return { downloaded: true };
-  }
-  await commitFile('public/data/plans.json', content, 'Update training plans');
-  store.publishedPlans = JSON.stringify(store.plans);
-  store.dirty = false;
-  localStorage.removeItem(DRAFT_KEY);
-  emit();
-  return { committed: true };
-}
-
-export function discardDraft() {
-  localStorage.removeItem(DRAFT_KEY);
-  store.plans = JSON.parse(store.publishedPlans);
-  store.dirty = false;
-  emit();
-}
-
-export function downloadFile(name, content, type = 'application/json') {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([content], { type }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
-export function toast(msg, ms = 3500) {
-  const el = document.createElement('div');
-  el.className = 'toast';
-  el.textContent = msg;
-  document.body.append(el);
-  setTimeout(() => el.remove(), ms);
-}
-
-/** Replace activities locally after an archive import (unsaved until saveImport). */
 export async function setImported(activities, meta) {
   store.activities = activities;
   store.meta = meta;
-  if (isLocal()) await saveLocal();
-  else store.pendingImport = true;
+  await persist();
   emit();
 }
 
+// ---- Google Drive sync -------------------------------------------------------------
+let syncing = null;
 /**
- * Import a Strava export zip (or a backup .json made by this site) into the current dataset.
+ * Bring this device and Google Drive in line: pull changes made elsewhere, push ours.
+ * interactive: allowed to open Google's popup (only from a click).
+ */
+export function syncNow({ interactive = true } = {}) {
+  if (store.mode !== 'google') return Promise.resolve();
+  syncing ||= (async () => {
+    try {
+      let token = drive.currentToken();
+      if (!token) {
+        if (!interactive) { store.sync = { ...store.sync, state: 'needs-auth' }; return; }
+        token = await drive.requestToken({ hint: store.account?.email });
+      }
+      store.sync = { ...store.sync, state: 'syncing', error: null };
+      emit();
+      const file = await drive.findFile(token, record.remote?.id);
+      let next = record;
+      if (file && file.modifiedTime !== record.remote?.modifiedTime) {
+        const remote = await drive.download(token, file.id);
+        next = record.dirty || !record.remote ? { ...record, ...mergeData(remote, record), dirty: true } : { ...record, ...remote, dirty: false };
+        next.remote = { id: file.id, modifiedTime: file.modifiedTime };
+      }
+      if (next.dirty || !file) {
+        const { deleted_plans, remote, dirty, ...data } = next;
+        const saved = await drive.upload(token, { ...data, version: 1, updated_at: new Date().toISOString() }, file?.id);
+        next = { ...next, remote: { id: saved.id, modifiedTime: saved.modifiedTime }, dirty: false, deleted_plans: [] };
+      }
+      apply(next);
+      await idbSet(DATASET, record);
+      store.sync = { state: 'synced', at: new Date().toISOString(), error: null };
+    } catch (e) {
+      store.sync = { ...store.sync, state: e.expired ? 'needs-auth' : 'error', error: e.message };
+      if (interactive && !e.expired) throw e;
+    } finally {
+      syncing = null;
+      emit();
+    }
+  })();
+  return syncing;
+}
+
+/** Sign in with Google (from a click). Anything already on this device is merged into Drive. */
+export async function signIn() {
+  const token = await drive.requestToken({ consent: false });
+  const account = await drive.userInfo(token);
+  const prev = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null');
+  // A different Google account on this browser: don't mix their data with the last person's.
+  if (store.mode === 'google' && prev && prev.email !== account.email) apply({});
+  if (store.mode === 'device' || store.mode === 'none') record.dirty = hasData();
+  if (prev?.email !== account.email) record.remote = null;
+  localStorage.setItem(MODE_KEY, 'google');
+  localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+  sessionStorage.removeItem(DEMO_KEY);
+  store.mode = 'google';
+  store.account = account;
+  await syncNow({ interactive: true });
+  emit();
+}
+
+/** Sign out and remove the copy on this device (it's safe in Google Drive). */
+export async function signOut() {
+  drive.forgetToken();
+  localStorage.removeItem(MODE_KEY);
+  localStorage.removeItem(ACCOUNT_KEY);
+  await idbDelete(DATASET);
+  location.hash = '#/start';
+  location.reload();
+}
+
+/** Use the site without an account: data stays on this device only. */
+export function useWithoutAccount() {
+  sessionStorage.removeItem(DEMO_KEY);
+  if (store.mode === 'none') { localStorage.setItem(MODE_KEY, 'local'); store.mode = 'device'; }
+  emit();
+}
+
+/** Delete everything: this device, and the Drive file if signed in. */
+export async function deleteAllData() {
+  if (store.mode === 'google' && record.remote?.id) {
+    const token = drive.currentToken() || (await drive.requestToken({ hint: store.account?.email }));
+    await drive.removeFile(token, record.remote.id);
+  }
+  drive.forgetToken();
+  localStorage.removeItem(MODE_KEY);
+  localStorage.removeItem(ACCOUNT_KEY);
+  await idbDelete(DATASET);
+  location.hash = '#/start';
+  location.reload();
+}
+
+export function startDemo() { sessionStorage.setItem(DEMO_KEY, '1'); location.hash = '#/'; location.reload(); }
+export function exitDemo() { sessionStorage.removeItem(DEMO_KEY); location.hash = '#/start'; location.reload(); }
+
+// ---- import / backup -----------------------------------------------------------------
+/**
+ * Import a Strava export zip (or a backup .json made by this site) into this person's data.
  * @param say progress callback (text)
  */
 export async function importFile(file, say = () => {}) {
+  if (isDemo()) throw new Error('Leave the demo first, then add your own file.');
   let incoming, extra = {};
   if (/\.json$/i.test(file.name)) {
     const data = JSON.parse(await file.text());
@@ -139,7 +223,7 @@ export async function importFile(file, say = () => {}) {
   if (!incoming.length) throw new Error('No activities found in this file.');
   say('Generating feedback…');
   await new Promise((r) => setTimeout(r, 30));
-  const base = store.meta.demo ? [] : store.activities;
+  const base = store.activities;
   const merged = mergeActivities(base, incoming, { markNew: base.length > 0 });
   if (extra.plans) {
     const ids = new Set(extra.plans.map((p) => p.id));
@@ -147,26 +231,17 @@ export async function importFile(file, say = () => {}) {
   }
   for (const a of merged.all) if (!a.feedback) a.feedback = generateFeedback(a, merged.all, store.plans);
   await setImported(merged.all, {
-    ...(store.meta.demo ? {} : store.meta),
+    ...store.meta,
     source: 'strava-archive', demo: false, last_sync: new Date().toISOString(), count: merged.all.length,
-    new_ids: merged.newIds.slice(-20), partial: false, athlete: store.meta.demo ? null : store.meta.athlete || null,
+    new_ids: merged.newIds.slice(-20),
   });
   return { read: incoming.length, added: merged.newIds.length, duplicates: merged.duplicates, withGps: extra.withGps, failed: extra.failed || 0 };
 }
 
-/** Switch this browser to "your own data" mode (starts empty until an import). */
-export async function enterLocalMode() {
-  localStorage.setItem(MODE_KEY, 'local');
-  await loadAll();
-  emit();
-}
-
-/** Back to the site owner's published data. Local data is kept unless deleted. */
-export async function leaveLocalMode({ deleteData = false } = {}) {
-  if (deleteData) await idbDelete(DATASET);
-  localStorage.removeItem(MODE_KEY);
-  await loadAll();
-  emit();
+/** Recompute feedback for every activity (e.g. after adding a plan that covers past dates). */
+export async function regenerateFeedback() {
+  for (const a of store.activities) a.feedback = generateFeedback(a, store.activities, store.plans);
+  await setImported(store.activities, store.meta);
 }
 
 export function downloadBackup() {
@@ -174,17 +249,18 @@ export function downloadBackup() {
   downloadFile(`training-log-backup-${day}.json`, JSON.stringify({ activities: store.activities, plans: store.plans, meta: store.meta }));
 }
 
-export async function saveImport() {
-  const acts = JSON.stringify({ activities: store.activities }) + '\n';
-  const meta = JSON.stringify(store.meta) + '\n';
-  if (!isConfigured()) {
-    downloadFile('activities.json', acts);
-    setTimeout(() => downloadFile('meta.json', meta), 400);
-    return { downloaded: true };
-  }
-  await commitFile('public/data/activities.json', acts, `Import Strava archive (${store.activities.length} activities)`);
-  await commitFile('public/data/meta.json', meta, 'Update meta after Strava archive import');
-  store.pendingImport = false;
-  emit();
-  return { committed: true };
+export function downloadFile(name, content, type = 'application/json') {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+export function toast(msg, ms = 3500) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.append(el);
+  setTimeout(() => el.remove(), ms);
 }

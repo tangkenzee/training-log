@@ -1,25 +1,51 @@
-// Onboarding for someone using the site with their own Strava data (no GitHub, no setup).
-// Data is processed and stored only in their browser.
-import { store, isLocal, enterLocalMode, leaveLocalMode, importFile, toast } from '../store.js';
+// Welcome page: choose how to keep your data (Google Drive or this device), then add a Strava export.
+// The export is always processed in the browser; nothing is uploaded to this site.
+import { store, hasData, importFile, toast, signIn, useWithoutAccount, startDemo } from '../store.js';
+import { googleConfigured } from '../lib/drive.js';
+import { escapeHtml } from '../lib/format.js';
 import { fmtDate } from '../lib/format.js';
 import { localDate } from '../lib/dates.js';
 
 const STRAVA_EXPORT_URL = 'https://www.strava.com/athlete/delete_your_account';
 
+const GOOGLE_ICON = '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
+
 export function render(el) {
-  const local = isLocal();
-  const have = local && store.activities.length;
+  const have = hasData();
+  const mode = store.mode;
+  const chosen = mode === 'google' || mode === 'device';
 
   el.innerHTML = `
     <div class="start">
-      <h1>See your own Strava training</h1>
-      <p class="lead muted">A heatmap of everywhere you've been, charts of your training, training plans, and feedback on every activity. Free, with no sign-up.</p>
+      <h1>Your Strava training, your own dashboard</h1>
+      <p class="lead muted">A heatmap of everywhere you've been, charts of your training, training plans, a year in review, and feedback on every activity. Free.</p>
 
-      <div class="privacy"><span aria-hidden="true">🔒</span><div><b>Your data stays on this device.</b> Your Strava file is opened and analysed inside this browser. Nothing is uploaded, and the site owner can't see it.</div></div>
+      ${have ? `<div class="card have"><div><b>You have ${store.activities.length} activities${mode === 'google' ? '' : ' on this device'}</b><div class="muted small">${fmtDate(localDate(store.activities[0]))} → ${fmtDate(localDate(store.activities.at(-1)))}. To add newer ones, get a fresh file from Strava (steps 1–2) and drop it below.</div></div><a class="btn primary" href="#/">Open my dashboard</a></div>` : ''}
 
-      ${have ? `<div class="card have"><div><b>You have ${store.activities.length} activities on this device</b><div class="muted small">${fmtDate(localDate(store.activities[0]))} → ${fmtDate(localDate(store.activities.at(-1)))}. To add newer ones, get a fresh file from Strava (steps 1–2) and drop it below.</div></div><a class="btn primary" href="#/">Open my dashboard</a></div>` : ''}
+      ${mode === 'google'
+        ? `<div class="privacy"><span aria-hidden="true">☁️</span><div><b>Signed in as ${escapeHtml(store.account?.email || '')}.</b> Your data is saved to a file in your own Google Drive, so it's there on any device you sign in on. This site can only see that one file, and the site owner can't see it at all.</div></div>`
+        : mode === 'device'
+          ? `<div class="privacy"><span aria-hidden="true">🔒</span><div><b>Your data stays on this device.</b> Nothing is uploaded. Want it on your other devices too? <button class="link" data-act="google" ${googleConfigured() ? '' : 'disabled'}>Sign in with Google</button> to keep a copy in your own Google Drive.</div></div>`
+          : `<section class="choose">
+              <h2>Where should your data live?</h2>
+              <div class="choose-grid">
+                <div class="card choice">
+                  <b>Sign in with Google</b>
+                  <p class="muted small">Saved to a file in <b>your own Google Drive</b>, so it's on all your devices and survives clearing your browser. The site can only see that one file, never the rest of your Drive.</p>
+                  <button class="btn google" data-act="google" ${googleConfigured() ? '' : 'disabled'}>${GOOGLE_ICON} Sign in with Google</button>
+                  ${googleConfigured() ? '' : '<p class="muted small">Coming soon.</p>'}
+                </div>
+                <div class="card choice">
+                  <b>Use without an account</b>
+                  <p class="muted small">Stays <b>only in this browser</b> on this device. You can download a backup any time, and sign in later to keep it in Google Drive.</p>
+                  <button class="btn" data-act="device">Continue without an account</button>
+                </div>
+              </div>
+              <p class="muted small">Either way, your Strava file is read inside your browser and never uploaded to this site. Just looking? <button class="link" data-act="demo">See a demo with made-up data</button>.</p>
+            </section>`}
+      <p id="g-status" class="small" role="status"></p>
 
-      <ol class="steps">
+      <ol class="steps"${chosen || have ? '' : ' hidden'}>
         <li class="card">
           <div class="num">1</div>
           <div>
@@ -50,7 +76,6 @@ export function render(el) {
         </li>
       </ol>
 
-      ${local ? '' : `<p class="muted small">This site currently shows the owner's training. Adding your file switches <b>this browser</b> to your own data. You can switch back or delete your data at any time in Settings.</p>`}
     </div>`;
 
   const drop = el.querySelector('#drop');
@@ -60,21 +85,34 @@ export function render(el) {
   async function handle(file) {
     if (!file) return;
     drop.classList.add('busy');
-    const wasLocal = isLocal();
     try {
-      if (!wasLocal) await enterLocalMode();
       const r = await importFile(file, say);
       say(`✓ Added ${r.added} activities${r.duplicates ? ` (${r.duplicates} already here)` : ''}.`);
       toast(r.added ? `Added ${r.added} activities.` : 'Everything in that file was already here.');
       location.hash = '#/';
     } catch (e) {
       say(`✗ ${e.message}`);
-      // Don't leave someone stranded in an empty "own data" mode after a failed first import.
-      if (!wasLocal && !store.activities.length) await leaveLocalMode();
     } finally {
       drop.classList.remove('busy');
     }
   }
+
+  const gStatus = el.querySelector('#g-status');
+  el.querySelectorAll('[data-act=google]').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    gStatus.textContent = 'Signing in…';
+    try {
+      await signIn();
+      gStatus.textContent = '';
+      location.hash = hasData() ? '#/' : '#/start';
+      render(el);
+    } catch (e) {
+      gStatus.textContent = `✗ ${e.message}`;
+      b.disabled = false;
+    }
+  }));
+  el.querySelector('[data-act=device]')?.addEventListener('click', () => { useWithoutAccount(); render(el); });
+  el.querySelector('[data-act=demo]')?.addEventListener('click', startDemo);
 
   el.querySelector('#file').addEventListener('change', (e) => handle(e.target.files[0]));
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });

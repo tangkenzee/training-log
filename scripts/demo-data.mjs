@@ -9,7 +9,7 @@ import { generateFeedback } from '../src/lib/feedback.js';
 import { generatePlan } from '../src/lib/plans.js';
 import { addDays, daysBetween, today } from '../src/lib/dates.js';
 
-const dataDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'data');
+const dataDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'demo');
 let seed = 42;
 const rnd = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
 const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;

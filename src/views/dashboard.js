@@ -19,7 +19,7 @@ export function render(el) {
   let weeksN = Number(localStorage.getItem(WEEKS_KEY)) || 26;
 
   if (!store.activities.length) {
-    el.innerHTML = `<div class="empty">No activities yet. Run a sync (Settings → Sync now) after connecting your account.</div>`;
+    el.innerHTML = `<div class="empty">No activities yet. <a href="#/start">Add your Strava export</a> to get started.</div>`;
     return;
   }
 
@@ -51,7 +51,7 @@ export function render(el) {
     el.innerHTML = `
       <div class="page-head">
         <div>
-          <h1>${store.meta.athlete?.name && !store.meta.demo ? `${escapeHtml(store.meta.athlete.name.split(' ')[0])}'s training` : 'Your training'}</h1>
+          <h1>${store.account?.name ? `${escapeHtml(store.account.name.split(' ')[0])}'s training` : store.meta.athlete?.name ? `${escapeHtml(store.meta.athlete.name.split(' ')[0])}'s training` : 'Your training'}</h1>
           <div class="muted small">${store.activities.length} activities · since ${fmtDate(localDate(store.activities[0]))}</div>
         </div>
         <div class="seg" role="group" aria-label="Activity type">
