@@ -23,7 +23,7 @@ const BASEMAPS = {
 };
 // If a map fails (blocked, down, no WebGL), try one on a different host.
 const FALLBACK = { dark: ['osm', 'satellite'], light: ['osm', 'satellite'], streets: ['osm', 'satellite'], satellite: ['osm', 'dark'], osm: ['satellite', 'dark'] };
-const BASEMAP_KEY = 'tl.basemap.v3';
+const BASEMAP_KEY = 'tl.basemap.v4';
 
 /** Group activities into regions by where they start (≈25 km cells). */
 function regionsOf(items) {
@@ -67,10 +67,6 @@ export function render(el) {
         <label class="field">Line intensity
           <input type="range" id="m-op" min="0.08" max="0.9" step="0.02" value="${opacity}" />
         </label>
-        <div>
-          <div class="muted small" style="margin-bottom:4px">Places</div>
-          <div class="regions" id="m-regions"></div>
-        </div>
       </aside>
     </div>`;
 
@@ -84,7 +80,6 @@ export function render(el) {
     el.querySelector('.map-panel').insertAdjacentHTML('beforeend', '<p class="muted small">No activities with GPS data yet.</p>');
   }
 
-  const light = matchMedia('(prefers-color-scheme: light)').matches;
   const map = L.map(el.querySelector('#map'), { preferCanvas: true, zoomControl: false, worldCopyJump: true }).setView([20, 0], 2);
   L.control.zoom({ position: 'topright' }).addTo(map);
 
@@ -146,7 +141,7 @@ export function render(el) {
     tiles = t;
   }
   const saved = localStorage.getItem(BASEMAP_KEY);
-  setBase(BASEMAPS[saved] ? saved : light ? 'light' : 'dark');
+  setBase(BASEMAPS[saved] ? saved : 'satellite');
   baseSelect.addEventListener('change', () => { tried = new Set(); localStorage.setItem(BASEMAP_KEY, baseSelect.value); setBase(baseSelect.value); draw(); });
   const renderer = L.canvas({ padding: 0.5, tolerance: 6 });
   let layer = L.layerGroup().addTo(map);
@@ -166,8 +161,6 @@ export function render(el) {
 
     const regions = regionsOf(items);
     const fit = (r) => map.fitBounds(L.latLngBounds(r.items.flatMap((x) => x.pts)), { padding: [40, 40], maxZoom: 15 });
-    el.querySelector('#m-regions').innerHTML = regions.slice(0, 8).map((r, i) => `<button data-r="${i}"><span>${r.lat.toFixed(2)}, ${r.lng.toFixed(2)}</span><span class="muted">${r.items.length}</span></button>`).join('') || '<span class="muted small">None</span>';
-    el.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => fit(regions[Number(b.dataset.r)])));
     if (first && regions.length) { fit(regions[0]); first = false; }
   };
 
