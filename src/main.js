@@ -72,10 +72,12 @@ function renderChrome() {
 }
 
 // Re-draw the page when data arrives from Google Drive (but not on every plan edit).
-const dataSig = () => `${store.activities.length}|${store.activities.at(-1)?.id || ''}|${store.meta.last_sync || ''}`;
+// Re-render the page when the data behind it changes (an import, or a sync that brought edits from another device).
+const dataSig = () => `${store.activities.length}|${store.activities.at(-1)?.id || ''}|${store.meta.last_sync || ''}|${JSON.stringify(store.goals)}|${JSON.stringify(store.gear)}`;
 let lastSig = '';
 
-function route() {
+function route({ keepScroll = false } = {}) {
+  const y = window.scrollY;
   let [name = '', ...params] = location.hash.replace(/^#\/?/, '').split('/');
   // Nothing imported yet: everything leads to the welcome / setup page.
   if (!hasData() && !isDemo() && name !== 'start' && name !== 'settings' && name !== 'help' && name !== 'about') { location.replace('#/start'); return; }
@@ -87,7 +89,7 @@ function route() {
   app.innerHTML = '';
   lastSig = dataSig();
   cleanup = view.render(app, params.map(decodeURIComponent)) || null;
-  window.scrollTo(0, 0);
+  window.scrollTo(0, keepScroll ? y : 0);
 }
 
 applyPrefs();
@@ -96,9 +98,9 @@ preloadGoogle();
 renderChrome();
 onChange(() => {
   renderChrome();
-  if (dataSig() !== lastSig) route();
+  if (dataSig() !== lastSig) route({ keepScroll: true });
 });
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => route());
 window.addEventListener('beforeunload', (e) => { if (store.sync.state === 'syncing') e.preventDefault(); });
 route();
 

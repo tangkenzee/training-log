@@ -147,8 +147,8 @@ export function render(el) {
       ${enabled('review') ? `<p class="muted small dash-more nerd-only">Month-by-month totals, how far you usually go and when you train are in <a href="#/review">Year in review</a>.</p>` : ''}`;
     unmountRaces = mountRaces(el.querySelector('#races'));
     bindNerdSwitch(el);
-    bindGoal(el, year, group, draw);
-    bindGear(el, draw);
+    bindGoal(el, year, group);
+    bindGear(el);
 
     el.querySelectorAll('[data-group]').forEach((b) => b.addEventListener('click', () => { group = b.dataset.group; localStorage.setItem(GROUP_KEY, group); draw(); }));
     el.querySelectorAll('[data-trend]').forEach((b) => b.addEventListener('click', () => { localStorage.setItem(TREND_KEY, b.dataset.trend); draw(); }));
