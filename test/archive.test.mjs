@@ -35,6 +35,8 @@ test('builds activities from an export: CSV metrics win, GPX/TCX(.gz) give route
   assert.equal(run.moving_time, 1200);
   assert.equal(run.gear, 'Pegasus 40, blue');
   assert.equal(tempo.gear, null);
+  assert.equal(run.temp, -2.5);
+  assert.equal(tempo.temp, null);
   assert.equal(run.average_heartrate, 150.5);
   assert.equal(run.start_date, '2026-11-02T20:30:00Z');
   assert.ok(decode(run.polyline).length > 100);

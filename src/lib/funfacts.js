@@ -91,7 +91,16 @@ export function funFacts(acts) {
     if (d >= 30) out.push({ key: 'far', icon: '🧳', value: Math.round(d), unit: 'km from your usual start', text: `Your furthest-flung outing: “${far.name}” on ${fmtDate(localDate(far), { day: 'numeric', month: 'short' })}.` });
   }
 
+  // Weather, when Strava recorded it: the coldest and hottest outings.
+  const warm = acts.filter((a) => typeof a.temp === 'number');
+  if (warm.length >= 5) {
+    const cold = warm.reduce((b, a) => (a.temp < b.temp ? a : b)), hot = warm.reduce((b, a) => (a.temp > b.temp ? a : b));
+    const deg = (t) => `${Math.round(t)}°C`.replace('-', '−');
+    const on = (a) => fmtDate(localDate(a), { day: 'numeric', month: 'short' });
+    if (hot.temp - cold.temp >= 10) out.push({ key: 'weather', icon: '🌡️', value: deg(cold.temp), unit: 'your coldest outing', text: `“${cold.name}” on ${on(cold)}. The hottest was ${deg(hot.temp)} on ${on(hot)}. You train in all weathers.` });
+  }
+
   // At most 8; when there are more, the plainer ones (songs, track laps) make way.
-  const rank = ['steps', 'pizza', 'far', 'dawn', 'late', 'round', 'weeks', 'fastmonth', 'weekend', 'weekday', 'laps', 'songs'];
+  const rank = ['steps', 'pizza', 'far', 'weather', 'dawn', 'late', 'round', 'weeks', 'fastmonth', 'weekend', 'weekday', 'laps', 'songs'];
   return out.sort((a, b) => rank.indexOf(a.key) - rank.indexOf(b.key)).slice(0, 8);
 }

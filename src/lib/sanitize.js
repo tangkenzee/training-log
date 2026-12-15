@@ -37,6 +37,7 @@ export function cleanActivity(a) {
     polyline: typeof a.polyline === 'string' ? a.polyline : null,
     url: httpsUrl(a.url),
     source: str(a.source, 40),
+    temp: optNum(a.temp) != null && Math.abs(optNum(a.temp)) <= 60 ? Math.round(optNum(a.temp) * 10) / 10 : null,
     gear: typeof a.gear === 'string' && a.gear.trim() ? a.gear.trim().slice(0, 80) : null,
   };
   delete out.type;

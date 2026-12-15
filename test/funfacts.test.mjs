@@ -21,3 +21,12 @@ test('fun facts appear only when they say something', () => {
   assert.ok(Object.keys(keys).length <= 8, 'at most 8 facts');
   assert.ok(!keys.songs, 'plainer facts make way when there are too many');
 });
+
+test('weather fact: coldest and hottest outing, only with a real spread', () => {
+  const a = (d, t, name = 'Run') => ({ id: d, name, sport_type: 'Run', start_date: `2026-${d}T07:00:00Z`, start_date_local: `2026-${d}T07:00:00Z`, distance: 5000, moving_time: 1500, elapsed_time: 1500, temp: t });
+  const acts = [a('01-05', -4.4, 'Frosty'), a('03-01', 8), a('05-01', 15), a('07-20', 31.2, 'Scorcher'), a('09-01', 18)];
+  const f = funFacts(acts).find((x) => x.key === 'weather');
+  assert.equal(f.value, '−4°C');
+  assert.match(f.text, /Frosty.*31°C on (20 Jul|Jul 20)/);
+  assert.equal(funFacts(acts.map((x) => ({ ...x, temp: 12 }))).find((x) => x.key === 'weather'), undefined);
+});
