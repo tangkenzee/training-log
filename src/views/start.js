@@ -150,9 +150,9 @@ function renderSetup(el) {
           <div style="flex:1">
             <h2>Drop the file here</h2>
             <label class="drop" id="drop">
-              <input type="file" id="file" accept=".zip,.json,application/zip,application/json" hidden />
+              <input type="file" id="file" multiple accept=".zip,.json,.fit,.gpx,.tcx,.gz,application/zip,application/json" hidden />
               <span class="big">Drop your <code>export_….zip</code> here</span>
-              <span class="muted small">or click to choose it · a backup .json from this site also works</span>
+              <span class="muted small">or click to choose it · a backup .json from this site, or .fit, .gpx and .tcx files from your watch, also work</span>
             </label>
             <div id="progress" class="small muted" role="status"></div>
           </div>
@@ -165,11 +165,11 @@ function renderSetup(el) {
   const progress = el.querySelector('#progress');
   const say = (t) => { progress.textContent = t; };
 
-  async function handle(file) {
-    if (!file) return;
+  async function handle(files) {
+    if (!files?.length) return;
     drop.classList.add('busy');
     try {
-      const r = await importFile(file, say);
+      const r = await importFile(files, say);
       say(`✓ Added ${r.added} activities${r.duplicates ? ` (${r.duplicates} already here)` : ''}.`);
       toast(r.added ? `Added ${r.added} activities.` : 'Everything in that file was already here.');
       location.hash = '#/';
@@ -182,8 +182,8 @@ function renderSetup(el) {
 
   bindChoices(el);
 
-  el.querySelector('#file').addEventListener('change', (e) => handle(e.target.files[0]));
+  el.querySelector('#file').addEventListener('change', (e) => handle(e.target.files));
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); handle(e.dataTransfer.files[0]); });
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); handle(e.dataTransfer.files); });
 }

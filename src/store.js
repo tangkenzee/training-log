@@ -233,13 +233,29 @@ export function exitDemo() { sessionStorage.removeItem(DEMO_KEY); location.hash 
 
 // ---- import / backup -----------------------------------------------------------------
 /**
- * Import a Strava export zip (or a backup .json made by this site) into this person's data.
+ * Import a Strava export zip, a backup .json made by this site, or one or more activity files
+ * (.fit/.gpx/.tcx, e.g. from a Coros or Garmin watch) into this person's data.
+ * @param input a File, or a list of Files
  * @param say progress callback (text)
  */
-export async function importFile(file, say = () => {}) {
+export async function importFile(input, say = () => {}) {
   if (isDemo()) throw new Error('Leave the demo first, then add your own file.');
+  const files = input instanceof Blob ? [input] : Array.from(input || []);
+  if (!files.length) throw new Error('No file chosen.');
+  const file = files[0];
   let incoming, extra = {};
-  if (/\.json$/i.test(file.name)) {
+  const { TRACK_FILE } = await import('./lib/archive.js');
+  if (files.every((f) => TRACK_FILE.test(f.name))) {
+    say('Loading…');
+    const { buildFromTrackFiles } = await import('./lib/archive.js');
+    const res = await buildFromTrackFiles(await Promise.all(files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))), say);
+    incoming = cleanActivities(res.activities);
+    extra.withGps = res.withGps;
+    extra.failed = res.failed;
+    if (!incoming.length) throw new Error(files.length === 1 ? 'Couldn’t read an activity from that file.' : 'Couldn’t read an activity from those files.');
+  } else if (files.length > 1) {
+    throw new Error('Add one Strava export (.zip) at a time, or any number of .fit, .gpx or .tcx files.');
+  } else if (/\.json$/i.test(file.name)) {
     const data = JSON.parse(await file.text());
     if (!Array.isArray(data.activities)) throw new Error("That file isn't a Training Log backup.");
     incoming = cleanActivities(data.activities);
@@ -279,7 +295,7 @@ export async function importFile(file, say = () => {}) {
   for (const a of merged.all) if (!a.feedback) a.feedback = generateFeedback(a, merged.all, store.plans);
   await setImported(merged.all, {
     ...store.meta,
-    source: 'strava-archive', demo: false, last_sync: new Date().toISOString(), count: merged.all.length,
+    source: store.meta.source || 'strava-archive', demo: false, last_sync: new Date().toISOString(), count: merged.all.length,
     new_ids: merged.newIds.slice(-20),
   });
   return { read: incoming.length, added: merged.newIds.length, duplicates: merged.duplicates, withGps: extra.withGps, failed: extra.failed || 0 };

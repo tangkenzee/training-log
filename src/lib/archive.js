@@ -51,7 +51,7 @@ const attr = (tag, name) => tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1];
 const inner = (xml, name) => xml.match(new RegExp(`<(?:\\w+:)?${name}>([^<]*)</(?:\\w+:)?${name}>`))?.[1];
 
 export function parseGpx(xml) {
-  const out = { pts: [], times: [], hr: [], ele: [] };
+  const out = { pts: [], times: [], hr: [], ele: [], sport: inner(xml.split('<trkseg')[0], 'type') };
   for (const m of xml.matchAll(/<trkpt\b([^>]*)>([\s\S]*?)<\/trkpt>/g)) {
     const lat = num(attr(m[1], 'lat')), lon = num(attr(m[1], 'lon'));
     if (lat == null || lon == null) continue;
@@ -230,6 +230,54 @@ export async function buildActivities(csvText, getFile, onProgress = () => {}) {
     });
   }
   onProgress(rows.length, rows.length);
+  return { activities: out, withGps, failed };
+}
+
+export const TRACK_FILE = /\.(fit|gpx|tcx)(\.gz)?$/i;
+const partOfDay = (h) => (h < 5 ? 'Night' : h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : h < 21 ? 'Evening' : 'Night');
+const LABEL = { Run: 'run', Ride: 'ride', Walk: 'walk', Hike: 'hike', Swim: 'swim', TrailRun: 'trail run' };
+
+/**
+ * Activities from single activity files (.fit/.gpx/.tcx, optionally .gz), e.g. exported from a
+ * Coros or Garmin watch. Each file is one activity; the id comes from its start time, so adding
+ * the same file twice changes nothing.
+ * @param files [{ name, bytes: Uint8Array }]
+ */
+export async function buildFromTrackFiles(files, onProgress = () => {}) {
+  const out = [];
+  let withGps = 0, failed = 0;
+  for (let i = 0; i < files.length; i++) {
+    onProgress(`Reading file ${i + 1} of ${files.length}…`);
+    let tr;
+    try { tr = await parseTrack(files[i].name, files[i].bytes); } catch { tr = null; }
+    const ts = tr && tr.pts.length > 1 ? trackStats(tr) : null;
+    const ses = tr?.session || {};
+    const start = (ses.start_time ? new Date(ses.start_time).getTime() : null) ?? ts?.start;
+    if (!tr || !start) { failed++; continue; }
+    const type = normType(tr.sport || 'Workout');
+    const distance = ses.total_distance ?? ts?.distance ?? 0;
+    const moving = ses.total_timer_time ?? ts?.moving_time ?? 0;
+    const polyline = ts ? encode(downsample(tr.pts)) : null;
+    if (polyline) withGps++;
+    out.push({
+      id: `file_${Math.round(start / 1000)}`,
+      source: 'file',
+      name: `${partOfDay(new Date(start).getHours())} ${LABEL[type] || type.toLowerCase()}`,
+      sport_type: type,
+      start_date: new Date(start).toISOString().replace('.000', ''),
+      start_date_local: toLocalIso(start),
+      distance: Math.round(distance),
+      moving_time: Math.round(moving),
+      elapsed_time: Math.round(ses.total_elapsed_time ?? ts?.elapsed_time ?? moving),
+      total_elevation_gain: Math.round(ses.total_ascent ?? ts?.gain ?? 0),
+      average_speed: moving ? distance / moving : 0,
+      max_speed: ses.max_speed || 0,
+      average_heartrate: ses.avg_heart_rate ?? (ts?.avgHr ? Math.round(ts.avgHr) : null),
+      max_heartrate: ses.max_heart_rate ?? ts?.maxHr ?? null,
+      start_latlng: tr.pts[0] || null,
+      polyline,
+    });
+  }
   return { activities: out, withGps, failed };
 }
 

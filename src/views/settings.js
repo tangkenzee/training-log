@@ -61,8 +61,10 @@ export function render(el) {
         </table>
         <div class="row" style="margin-top:14px">
           <a class="btn primary" href="#/start">Add a newer Strava export</a>
+          <label class="btn" style="cursor:pointer" title="From a Coros, Garmin or other watch app">Add activity files<input type="file" id="tracks" multiple accept=".fit,.gpx,.tcx,.gz" hidden /></label>
           <button class="btn" id="regen" ${n ? '' : 'disabled'} title="Recompute feedback for every activity, e.g. after adding a plan that covers past dates">Regenerate feedback</button>
         </div>
+        <p class="muted small" id="tracks-status">Got a Coros or Garmin watch? Export .fit, .gpx or .tcx files from its app and add them here. Activities already on Strava aren’t doubled.</p>
       </section>
 
       <section class="card">
@@ -103,7 +105,16 @@ export function render(el) {
     const st = el.querySelector('#restore-status');
     try {
       const r = await importFile(e.target.files[0], (t) => (st.textContent = t));
-      st.textContent = `✓ Restored. ${r.added} activities added.`;
+      toast(`Restored. ${r.added} activities added.`);
+      st.textContent = '';
+    } catch (err) { st.textContent = `✗ ${err.message}`; }
+    e.target.value = '';
+  });
+  el.querySelector('#tracks').addEventListener('change', async (e) => {
+    const st = el.querySelector('#tracks-status');
+    try {
+      const r = await importFile(e.target.files, (t) => (st.textContent = t));
+      toast(`Added ${r.added} ${r.added === 1 ? 'activity' : 'activities'}${r.duplicates ? ` (${r.duplicates} already here)` : ''}${r.failed ? `. ${r.failed} file${r.failed === 1 ? '' : 's'} couldn’t be read` : ''}.`, 6000);
     } catch (err) { st.textContent = `✗ ${err.message}`; }
     e.target.value = '';
   });
