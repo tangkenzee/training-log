@@ -1,7 +1,7 @@
-import { store } from '../store.js';
+import { store, isDemo } from '../store.js';
 import { makeChart, theme, barStyle, lineStyle, alpha } from '../lib/charts.js';
 import { filterGroup, weeklyTotals, rollingMedian, personalBests, biggestWeek, inRange, sumDist } from '../lib/stats.js';
-import { addDays, localDate, today, weekStart } from '../lib/dates.js';
+import { addDays, localDate, today, weekStart, daysBetween } from '../lib/dates.js';
 import { fmtKm, fmtPace, fmtDuration, fmtDate, fmtNum, paceOf, escapeHtml } from '../lib/format.js';
 import { groupOf } from '../lib/activity-types.js';
 import { feedbackHtml } from './activities.js';
@@ -18,6 +18,23 @@ import { nerdSwitchHtml, bindNerdSwitch } from '../lib/prefs.js';
 const GROUP_KEY = 'tl.group';
 const WEEKS_KEY = 'tl.weeks';
 const TREND_KEY = 'tl.trend';
+const STALE_KEY = 'tl.staleUntil';
+
+/**
+ * The Strava file is a snapshot, so the dashboard slowly goes out of date. After 10 days with
+ * nothing new, say so (instead of a puzzling "0 km this week") and point to how to update.
+ */
+function staleHtml(day) {
+  if (isDemo() || !store.activities.length) return '';
+  const last = localDate(store.activities.at(-1));
+  const n = daysBetween(last, day);
+  if (n < 10 || (localStorage.getItem(STALE_KEY) || '') > day) return '';
+  return `<div class="stale card" role="status">
+    <div><b>Your newest activity is from ${fmtDate(last, { day: 'numeric', month: 'short' })}, ${n} days ago.</b>
+    <span class="muted">Strava’s file is a snapshot, so newer runs need a fresh one. Ask Strava for it, then add it here. Nothing is doubled.</span></div>
+    <div class="row"><a class="btn primary" href="#/help">Show me how</a><button class="btn" data-stale-later>Not now</button></div>
+  </div>`;
+}
 const TREND_KINDS = {
   Run: { label: 'Run', noun: 'run', is: isRun },
   Hike: { label: 'Hike', noun: 'hike', is: (a) => typeOf(a) === 'Hike' },
@@ -88,6 +105,7 @@ export function render(el) {
         </div>
       </div>
 
+      ${staleHtml(day)}
       <div id="races"></div>
 
       <div class="tiles">
@@ -149,6 +167,7 @@ export function render(el) {
     bindNerdSwitch(el);
     bindGoal(el, year, group);
     bindGear(el);
+    el.querySelector('[data-stale-later]')?.addEventListener('click', () => { localStorage.setItem(STALE_KEY, addDays(day, 7)); el.querySelector('.stale').remove(); });
 
     el.querySelectorAll('[data-group]').forEach((b) => b.addEventListener('click', () => { group = b.dataset.group; localStorage.setItem(GROUP_KEY, group); draw(); }));
     el.querySelectorAll('[data-trend]').forEach((b) => b.addEventListener('click', () => { localStorage.setItem(TREND_KEY, b.dataset.trend); draw(); }));
