@@ -52,7 +52,7 @@ export function render(el) {
       <aside class="map-panel${matchMedia('(max-width: 720px)').matches ? ' collapsed' : ''}">
         <button class="map-toggle" type="button" aria-label="Show or hide map options">Options</button>
         <div>
-          <h2>Heatmap</h2>
+          <h1>Heatmap</h1>
           <div class="muted small">Every GPS route, layered. Brighter = more often.</div>
         </div>
         <div><div class="big" id="m-count">0</div><div class="muted small" id="m-dist"></div></div>

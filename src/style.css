@@ -163,7 +163,7 @@ details.table-view .scroll { max-height: 260px; overflow: auto; margin-top: 8px;
 .thumb { width: 96px; height: 96px; border-radius: 10px; background: var(--surface-2); display: grid; place-items: center; }
 .thumb path { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .act-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.act-title h3 { font-size: 1.02rem; }
+.act-title h3, .act-title h2 { font-size: 1.02rem; }
 .metrics { display: flex; gap: 22px; flex-wrap: wrap; margin: 8px 0 12px; }
 .metrics div { display: flex; flex-direction: column; }
 .metrics span { font-size: 0.75rem; color: var(--text-secondary); }
@@ -328,7 +328,7 @@ a.rv-hl:hover { text-decoration: none; border-color: var(--axis); }
 .act-body { min-width: 0; }
 .act-summary { margin: 0 0 8px; font-size: 0.85rem; color: var(--text-secondary); }
 .fb-more { margin-top: 6px; }
-.fb-more summary { cursor: pointer; font-size: 0.8rem; color: var(--series-1); margin-bottom: 6px; }
+.fb-more summary { cursor: pointer; font-size: 0.8rem; color: var(--link); margin-bottom: 6px; }
 .act.compact { grid-template-columns: 56px 1fr; gap: 14px; align-items: center; }
 .act.compact .thumb { width: 56px; height: 56px; }
 .act.compact .metrics { margin: 6px 0 0; }
@@ -731,3 +731,14 @@ label.check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .gear.is-retired { opacity: 0.75; }
 .gear-retired { margin-top: 12px; }
 .gear-retired summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; margin-bottom: 10px; }
+
+/* ---- accessibility: link and badge contrast (checked with axe) ---- */
+:root { --link: #6aaaf2; --accent-ink: #ff8a4c; }
+@media (prefers-color-scheme: light) { :root:where(:not([data-theme='dark'])) { --link: #1662b8; --accent-ink: #b84309; } }
+a, button.link, .link-btn { color: var(--link); }
+p a:not(.btn), li a:not(.btn):not(.race-row), .dash-more a, .about-foot a { text-decoration: underline; text-underline-offset: 2px; }
+.chip.new { background: var(--sun); color: var(--ink); font-weight: 700; }
+.rv-kicker { color: var(--accent-ink); }
+.filter-types button[aria-pressed='true'] span { color: var(--ink); opacity: 0.8; }
+.map-panel h1 { font-size: 1.15rem; margin: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

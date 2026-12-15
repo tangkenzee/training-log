@@ -281,7 +281,7 @@ function compareHtml(r) {
   const p = r.pace, faster = isFinite(p.now) && isFinite(p.prev) ? Math.round(p.prev - p.now) : null;
   return `<section class="card">
     <div class="card-head"><div><h2>${r.year} vs ${Number(r.year) - 1}</h2>${faster != null && r.focus === 'Run' ? `<p class="muted small">Your typical run pace ${faster > 0 ? `got <b>${faster} s/km faster</b>` : faster < 0 ? `was ${-faster} s/km slower` : 'held steady'} (${fmtPace(p.prev)} → ${fmtPace(p.now)}).</p>` : ''}</div></div>
-    <table class="rv-compare"><thead><tr><th></th><th class="num">${Number(r.year) - 1}</th><th class="num">${r.year}</th><th class="num">Change</th></tr></thead><tbody>
+    <table class="rv-compare"><thead><tr><th><span class="sr-only">Measure</span></th><th class="num">${Number(r.year) - 1}</th><th class="num">${r.year}</th><th class="num">Change</th></tr></thead><tbody>
       ${row('Distance', r.totals.distance, r.prev.distance, (v) => `${km(v)} km`)}
       ${row(actNoun(r.focus, 2)[0].toUpperCase() + actNoun(r.focus, 2).slice(1), r.totals.count, r.prev.count, (v) => fmtNum(v))}
       ${row('Time moving', r.totals.time, r.prev.time, (v) => `${fmtNum(v / 3600, 0)} h`)}

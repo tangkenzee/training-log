@@ -225,7 +225,7 @@ export function render(el) {
       `<span class="muted">${fmtDate(localDate(p.act))}</span>`,
     ]);
     if (bw) rows.push(['Biggest week', fmtKm(bw.distance), `<span class="muted">w/c ${fmtDate(bw.week)}</span>`]);
-    el.querySelector('#pbs').innerHTML = rows.length ? table(['', 'Best', 'Date'], rows, true) : '<p class="muted">Not enough data yet.</p>';
+    el.querySelector('#pbs').innerHTML = rows.length ? table(['<span class="sr-only">Distance</span>', 'Best', 'Date'], rows, true) : '<p class="muted">Not enough data yet.</p>';
   };
 
   draw();

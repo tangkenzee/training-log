@@ -121,7 +121,7 @@ export function render(el, [focusId]) {
       <div class="thumb">${routeSvg(a.polyline)}</div>
       <div class="act-body">
         <div class="act-title">
-          <h3>${escapeHtml(a.name)}</h3>
+          <h2 class="act-name">${escapeHtml(a.name)}</h2>
           ${newIds.has(a.id) ? '<span class="chip new">New</span>' : ''}
           <span class="chip">${escapeHtml(typeOf(a))}</span>
           ${view === 'compact' ? flags.slice(0, 2).map((i) => `<span class="chip ${i.kind}" title="${escapeHtml(i.text)}">${ICONS[i.kind]} ${escapeHtml(i.title)}</span>`).join('') : ''}
