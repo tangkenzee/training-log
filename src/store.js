@@ -12,7 +12,7 @@
 import { idbGet, idbSet, idbDelete } from './lib/localdb.js';
 import { mergeActivities } from './lib/merge.js';
 import { generateFeedback } from './lib/feedback.js';
-import { cleanData, cleanActivities, cleanPlans, cleanRaces, cleanGoals } from './lib/sanitize.js';
+import { cleanData, cleanActivities, cleanPlans, cleanRaces, cleanGoals, cleanGearPrefs } from './lib/sanitize.js';
 import { mergeData, emptyData } from './lib/syncmerge.js';
 import * as drive from './lib/drive.js';
 
@@ -22,12 +22,15 @@ const DEMO_KEY = 'tl.demo';
 const DATASET = 'dataset';
 
 export const store = {
-  activities: [], meta: {}, plans: [], races: [], goals: [],
+  activities: [], meta: {}, plans: [], races: [], goals: [], gear: [],
   mode: 'none', account: null,
   sync: { state: 'idle', at: null, error: null }, // idle | pending | syncing | synced | error | needs-auth
   listeners: new Set(),
 };
-let record = { ...emptyData(), deleted_plans: [], deleted_races: [], deleted_goals: [], remote: null, dirty: false };
+// Lists edited by hand, kept in step across devices by id. Deleting one remembers its id until the next sync.
+const LISTS = ['plans', 'races', 'goals', 'gear'];
+const noDeletions = () => Object.fromEntries(LISTS.map((k) => [`deleted_${k}`, []]));
+let record = { ...emptyData(), ...noDeletions(), remote: null, dirty: false };
 
 export const hasData = () => store.activities.length > 0;
 export const isDemo = () => store.mode === 'demo';
@@ -40,12 +43,13 @@ export function onChange(fn) {
 const emit = () => store.listeners.forEach((fn) => fn());
 
 function apply(rec) {
-  record = { ...emptyData(), deleted_plans: [], deleted_races: [], deleted_goals: [], remote: null, dirty: false, ...cleanData(rec) };
+  record = { ...emptyData(), ...noDeletions(), remote: null, dirty: false, ...cleanData(rec) };
   store.activities = [...(record.activities || [])].sort((a, b) => a.start_date.localeCompare(b.start_date));
   store.meta = record.meta || {};
   store.plans = record.plans || [];
   store.races = record.races || [];
   store.goals = record.goals || [];
+  store.gear = record.gear || [];
 }
 
 async function getJson(url, fallback) {
@@ -60,7 +64,7 @@ export async function loadAll() {
     store.mode = 'demo';
     const base = `${import.meta.env.BASE_URL}demo/`;
     const [a, m, p] = await Promise.all([getJson(base + 'activities.json', {}), getJson(base + 'meta.json', {}), getJson(base + 'plans.json', {})]);
-    apply({ activities: a.activities || [], meta: m, plans: p.plans || [], races: demoRaces(), goals: [{ year: Number(new Date().getFullYear()), group: 'Run', km: 1500 }] });
+    apply({ activities: demoGear(a.activities || []), meta: m, plans: p.plans || [], gear: [{ name: 'Pegasus 40', retired: true }], races: demoRaces(), goals: [{ year: Number(new Date().getFullYear()), group: 'Run', km: 1500 }] });
     return;
   }
   const mode = localStorage.getItem(MODE_KEY);
@@ -78,7 +82,7 @@ export async function loadAll() {
 // ---- saving ----------------------------------------------------------------------
 let pushTimer = null;
 async function persist() {
-  record = { ...record, activities: store.activities, meta: store.meta, plans: store.plans, races: store.races, goals: store.goals, updated_at: new Date().toISOString() };
+  record = { ...record, activities: store.activities, meta: store.meta, plans: store.plans, races: store.races, goals: store.goals, gear: store.gear, updated_at: new Date().toISOString() };
   if (isDemo()) return;
   if (store.mode === 'none') { localStorage.setItem(MODE_KEY, 'local'); store.mode = 'device'; }
   if (store.mode === 'google') record.dirty = true;
@@ -90,37 +94,28 @@ async function persist() {
   }
 }
 
+/** Replace one of the hand-edited lists (saved straight away), remembering what was deleted. */
+function setList(key, items) {
+  const ids = new Set(items.map((x) => x.id));
+  const del = `deleted_${key}`;
+  record[del] = [...new Set([...(record[del] || []), ...store[key].filter((x) => !ids.has(x.id)).map((x) => x.id)])];
+  store[key] = items;
+  if (isDemo()) { toast('This is demo data, so changes aren’t saved.'); return emit(); }
+  persist().catch((e) => toast(`Couldn't save: ${e.message}`, 6000));
+  emit();
+}
 /** Replace plans (saved straight away). */
-export function setPlans(plans) {
-  plans = cleanPlans(plans);
-  const ids = new Set(plans.map((p) => p.id));
-  record.deleted_plans = [...new Set([...(record.deleted_plans || []), ...store.plans.filter((p) => !ids.has(p.id)).map((p) => p.id)])];
-  store.plans = plans;
-  if (isDemo()) { toast('This is demo data, so changes aren’t saved.'); return emit(); }
-  persist().catch((e) => toast(`Couldn't save: ${e.message}`, 6000));
-  emit();
-}
+export const setPlans = (plans) => setList('plans', cleanPlans(plans));
+export const setRaces = (races) => setList('races', cleanRaces(races));
+export const setGoals = (goals) => setList('goals', cleanGoals(goals));
+/** Per-shoe/bike settings (wear limit, retired). */
+export const setGear = (gear) => setList('gear', cleanGearPrefs(gear));
 
-/** Replace races (saved straight away). */
-export function setRaces(races) {
-  races = cleanRaces(races);
-  const ids = new Set(races.map((r) => r.id));
-  record.deleted_races = [...new Set([...(record.deleted_races || []), ...store.races.filter((r) => !ids.has(r.id)).map((r) => r.id)])];
-  store.races = races;
-  if (isDemo()) { toast('This is demo data, so changes aren’t saved.'); return emit(); }
-  persist().catch((e) => toast(`Couldn't save: ${e.message}`, 6000));
-  emit();
-}
-
-/** Replace yearly goals (saved straight away). */
-export function setGoals(goals) {
-  goals = cleanGoals(goals);
-  const ids = new Set(goals.map((g) => g.id));
-  record.deleted_goals = [...new Set([...(record.deleted_goals || []), ...store.goals.filter((g) => !ids.has(g.id)).map((g) => g.id)])];
-  store.goals = goals;
-  if (isDemo()) { toast('This is demo data, so changes aren’t saved.'); return emit(); }
-  persist().catch((e) => toast(`Couldn't save: ${e.message}`, 6000));
-  emit();
+/** Sample shoes and a bike for the demo, so the gear card has something to show. */
+function demoGear(acts) {
+  return acts.map((a) => ({ ...a, gear: a.sport_type === 'Ride' ? 'Canyon Endurace'
+    : /tempo|interval/i.test(a.name) ? 'Vaporfly 3'
+    : a.start_date < '2026-02-01' ? 'Pegasus 40' : a.start_date < '2026-09-15' ? 'Novablast 4' : 'Novablast 5' }));
 }
 
 /** Sample races for the demo, placed relative to today so the countdown always means something. */
@@ -165,9 +160,10 @@ export function syncNow({ interactive = true } = {}) {
         next.remote = { id: file.id, modifiedTime: file.modifiedTime };
       }
       if (next.dirty || !file) {
-        const { deleted_plans, deleted_races, deleted_goals, remote, dirty, ...data } = next;
+        const { remote, dirty, ...data } = next;
+        for (const k of LISTS) delete data[`deleted_${k}`];
         const saved = await drive.upload(token, { ...data, version: 1, updated_at: new Date().toISOString() }, file?.id);
-        next = { ...next, remote: { id: saved.id, modifiedTime: saved.modifiedTime }, dirty: false, deleted_plans: [], deleted_races: [], deleted_goals: [] };
+        next = { ...next, remote: { id: saved.id, modifiedTime: saved.modifiedTime }, dirty: false, ...noDeletions() };
       }
       apply(next);
       await idbSet(DATASET, record);
@@ -250,6 +246,7 @@ export async function importFile(file, say = () => {}) {
     if (Array.isArray(data.plans) && data.plans.length) extra.plans = cleanPlans(data.plans);
     if (Array.isArray(data.races) && data.races.length) extra.races = cleanRaces(data.races);
     if (Array.isArray(data.goals) && data.goals.length) extra.goals = cleanGoals(data.goals);
+    if (Array.isArray(data.gear) && data.gear.length) extra.gear = cleanGearPrefs(data.gear);
   } else {
     say('Loading…');
     const { parseArchive } = await import('./lib/archive.js');
@@ -270,6 +267,10 @@ export async function importFile(file, say = () => {}) {
   if (extra.races) {
     const ids = new Set(extra.races.map((r) => r.id));
     store.races = [...store.races.filter((r) => !ids.has(r.id)), ...extra.races];
+  }
+  if (extra.gear) {
+    const ids = new Set(extra.gear.map((g) => g.id));
+    store.gear = [...store.gear.filter((g) => !ids.has(g.id)), ...extra.gear];
   }
   if (extra.goals) {
     const ids = new Set(extra.goals.map((g) => g.id));
@@ -292,7 +293,7 @@ export async function regenerateFeedback() {
 
 export function downloadBackup() {
   const day = new Date().toISOString().slice(0, 10);
-  downloadFile(`training-log-backup-${day}.json`, JSON.stringify({ activities: store.activities, plans: store.plans, races: store.races, goals: store.goals, meta: store.meta }));
+  downloadFile(`training-log-backup-${day}.json`, JSON.stringify({ activities: store.activities, plans: store.plans, races: store.races, goals: store.goals, gear: store.gear, meta: store.meta }));
 }
 
 export function downloadFile(name, content, type = 'application/json') {

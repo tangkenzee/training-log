@@ -174,6 +174,7 @@ export async function buildActivities(csvText, getFile, onProgress = () => {}) {
     id: idx('Activity ID'), date: idx('Activity Date'), name: idx('Activity Name'), type: idx('Activity Type'),
     file: idx('Filename'), elapsed: idx('Elapsed Time', 'last'), moving: idx('Moving Time'), gain: idx('Elevation Gain'),
     avgHr: idx('Average Heart Rate'), maxHr: idx('Max Heart Rate'), maxSpeed: idx('Max Speed'),
+    gear: idx('Activity Gear'),
   };
   if (c.id == null || c.date == null) throw new Error("This doesn't look like a Strava archive: activities.csv is missing the expected columns.");
 
@@ -222,6 +223,7 @@ export async function buildActivities(csvText, getFile, onProgress = () => {}) {
       average_heartrate: num(row[c.avgHr]) || (ts?.avgHr ? Math.round(ts.avgHr) : null),
       max_heartrate: num(row[c.maxHr]) || ts?.maxHr || null,
       start_latlng: tr?.pts[0] || null,
+      gear: (c.gear != null && row[c.gear]?.trim()) || null,
       polyline,
       url: `https://www.strava.com/activities/${id}`,
     });

@@ -37,6 +37,7 @@ export function cleanActivity(a) {
     polyline: typeof a.polyline === 'string' ? a.polyline : null,
     url: httpsUrl(a.url),
     source: str(a.source, 40),
+    gear: typeof a.gear === 'string' && a.gear.trim() ? a.gear.trim().slice(0, 80) : null,
   };
   delete out.type;
   if (a.feedback && typeof a.feedback === 'object') {
@@ -87,11 +88,20 @@ export function cleanGoal(g) {
   return { id: `goal_${year}_${g.group}`, year, group: g.group, km };
 }
 
+export function cleanGearPref(g) {
+  if (!g || typeof g !== 'object' || typeof g.name !== 'string' || !g.name.trim()) return null;
+  const name = g.name.trim().slice(0, 80), km = Math.round(num(g.limit_km));
+  return { id: gearId(name), name, limit_km: km > 0 && km <= 100000 ? km : null, retired: g.retired === true };
+}
+/** Stable id for a piece of gear, from its name as Strava has it. */
+export const gearId = (name) => `gear_${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70) || 'x'}`;
+
 const list = (xs, fn) => (Array.isArray(xs) ? xs.map(fn).filter(Boolean) : []);
 export const cleanActivities = (xs) => list(xs, cleanActivity);
 export const cleanPlans = (xs) => list(xs, cleanPlan);
 export const cleanRaces = (xs) => list(xs, cleanRace);
 export const cleanGoals = (xs) => list(xs, cleanGoal);
+export const cleanGearPrefs = (xs) => list(xs, cleanGearPref);
 const ids = (xs) => (Array.isArray(xs) ? xs.filter((x) => typeof x === 'string' && ID.test(x)) : []);
 
 /** A whole saved dataset (Drive file, IndexedDB record or demo data). Unknown keys are kept as they are. */
@@ -103,9 +113,11 @@ export function cleanData(d) {
     plans: cleanPlans(d.plans),
     races: cleanRaces(d.races),
     goals: cleanGoals(d.goals),
+    gear: cleanGearPrefs(d.gear),
     meta: d.meta && typeof d.meta === 'object' ? d.meta : {},
     deleted_plans: ids(d.deleted_plans),
     deleted_races: ids(d.deleted_races),
     deleted_goals: ids(d.deleted_goals),
+    deleted_gear: ids(d.deleted_gear),
   };
 }

@@ -9,6 +9,7 @@ import { plausibleRun } from '../lib/feedback.js';
 import { isRun, isRide, typeOf } from '../lib/activity-types.js';
 import { mountRaces } from './races.js';
 import { goalTileHtml, bindGoal } from './goal.js';
+import { gearCardHtml, bindGear } from './gear.js';
 import { predict, PREDICT_DISTANCES } from '../lib/predict.js';
 import { formatTime } from '../lib/races.js';
 import { enabled } from '../features.js';
@@ -141,11 +142,13 @@ export function render(el) {
           <div class="card-head"><h2>Personal bests</h2><span class="muted small">${group === 'Run' ? 'Whole-activity averages, not split times' : ''}</span></div>
           <div id="pbs"></div>
         </section>
+        ${gearCardHtml(group)}
       </div>
       ${enabled('review') ? `<p class="muted small dash-more nerd-only">Month-by-month totals, how far you usually go and when you train are in <a href="#/review">Year in review</a>.</p>` : ''}`;
     unmountRaces = mountRaces(el.querySelector('#races'));
     bindNerdSwitch(el);
     bindGoal(el, year, group, draw);
+    bindGear(el, draw);
 
     el.querySelectorAll('[data-group]').forEach((b) => b.addEventListener('click', () => { group = b.dataset.group; localStorage.setItem(GROUP_KEY, group); draw(); }));
     el.querySelectorAll('[data-trend]').forEach((b) => b.addEventListener('click', () => { localStorage.setItem(TREND_KEY, b.dataset.trend); draw(); }));
