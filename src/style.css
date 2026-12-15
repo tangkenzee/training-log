@@ -747,3 +747,4 @@ p a:not(.btn), li a:not(.btn):not(.race-row), .dash-more a, .about-foot a { text
 .stale { display: flex; gap: 14px 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; padding: 14px 18px; }
 .stale > div:first-child { display: flex; flex-direction: column; gap: 2px; flex: 1 1 320px; }
 .stale .row { gap: 8px; }
+@media (max-width: 760px) { .head-tools { justify-content: flex-start; } }
