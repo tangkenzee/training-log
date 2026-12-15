@@ -8,6 +8,8 @@ import { feedbackHtml } from './activities.js';
 import { plausibleRun } from '../lib/feedback.js';
 import { isRun, isRide, typeOf } from '../lib/activity-types.js';
 import { mountRaces } from './races.js';
+import { predict, PREDICT_DISTANCES } from '../lib/predict.js';
+import { formatTime } from '../lib/races.js';
 import { enabled } from '../features.js';
 import { nerdSwitchHtml, bindNerdSwitch } from '../lib/prefs.js';
 
@@ -66,6 +68,7 @@ export function render(el) {
     let trendKind = localStorage.getItem(TREND_KEY);
     if (!trendKinds.includes(trendKind)) trendKind = trendKinds.slice().sort((a, b) => counts[b] - counts[a])[0] || 'Run';
     const trendRide = trendKind === 'Ride';
+    const preds = group === 'Run' ? PREDICT_DISTANCES.map((d) => ({ ...d, p: predict(d.km, store.activities, day) })).filter((d) => d.p) : [];
     const last30k = last30.filter(TREND_KINDS[trendKind].is);
     const avg30k = last30k.length ? last30k.reduce((s, a) => s + a.moving_time, 0) / (sumDist(last30k) / 1000) : NaN;
 
@@ -103,6 +106,17 @@ export function render(el) {
           <details class="table-view nerd-only"><summary>Show as table</summary><div class="scroll" id="t-weekly"></div></details>
         </section>
 
+        ${preds.length ? `<section class="card" id="predictions">
+          <div class="card-head"><div><h2>Race predictions</h2><p class="muted small">What you could run today, based on your best recent efforts.</p></div></div>
+          <div class="predict-grid">${preds.map((d) => `
+            <div class="predict"><span class="muted small">${d.label}</span><b>${formatTime(Math.round(d.p.time / 10) * 10)}</b><span class="muted small">${fmtPace(d.p.pace)} · from ${fmtKm(d.p.from.distance)} on ${fmtDate(localDate(d.p.from), { day: 'numeric', month: 'short' })}</span></div>`).join('')}
+          </div>
+          <details class="predict-how"><summary>How is this worked out?</summary>
+            <p>Each run of 3 km or more from the last 12 weeks predicts a time for every distance using <b>Riegel’s formula</b>: <i>new time = your time × (new distance ÷ your distance)<sup>1.06</sup></i>. The 1.06 makes pace slow down a little as races get longer. The fastest prediction wins, since easy days and warm-ups would only pull it down.</p>
+            <p>A run can only predict up to 4× its own distance, so a marathon prediction needs a recent run of at least 10.5 km. Predictions assume you’ve trained for the distance; the marathon one is often a bit optimistic.</p>
+          </details>
+        </section>` : ''}
+
         <section class="card nerd-only">
           <div class="card-head"><div><h2>${TREND_KINDS[trendKind].label} ${trendRide ? 'speed' : 'pace'} trend</h2><p class="muted small">Each dot is one ${TREND_KINDS[trendKind].noun}, last 12 months. Line: rolling median of the last 10. Higher on the chart = faster.</p></div>
             ${trendKinds.length > 1 ? `<div class="seg" role="group" aria-label="Sport">${trendKinds.map((k) => `<button data-trend="${k}" aria-pressed="${k === trendKind}">${TREND_KINDS[k].label}</button>`).join('')}</div>` : ''}
@@ -110,7 +124,7 @@ export function render(el) {
           <div class="chart-box"><canvas id="c-pace"></canvas></div>
         </section>
 
-        <section class="card span-when-short">
+        <section class="card${preds.length ? '' : ' span-when-short'}">
           <div class="card-head"><h2>Latest activity</h2><a href="#/activities" class="small">All feedback →</a></div>
           <div class="act-title"><h3>${escapeHtml(latest.name)}</h3><span class="muted small">${fmtDate(localDate(latest), { weekday: 'short', day: 'numeric', month: 'short' })}</span></div>
           <div class="metrics">
@@ -122,7 +136,7 @@ export function render(el) {
           ${feedbackHtml(latest.feedback)}
         </section>
 
-        <section class="card nerd-only" style="grid-column: 1 / -1">
+        <section class="card nerd-only"${preds.length ? '' : ' style="grid-column: 1 / -1"'}>
           <div class="card-head"><h2>Personal bests</h2><span class="muted small">${group === 'Run' ? 'Whole-activity averages, not split times' : ''}</span></div>
           <div id="pbs"></div>
         </section>

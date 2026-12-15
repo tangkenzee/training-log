@@ -690,3 +690,13 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 }
 @media (max-width: 380px) { .topbar { gap: 12px; padding: 0 14px; } .brand svg { width: 20px; } }
 @media (max-width: 380px) { #sync-status [data-act=exit-demo] { display: none; } }
+
+/* ---- race predictions ---- */
+.race-predict { font-size: 0.92rem; }
+.race-predict a { font-weight: 700; }
+.predict-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
+.predict { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.predict b { font-family: var(--display); font-variation-settings: 'wdth' 112; font-weight: 800; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.predict-how { margin-top: 16px; font-size: 0.9rem; }
+.predict-how summary { cursor: pointer; font-weight: 700; color: var(--text-secondary); }
+.predict-how p { margin: 8px 0 0; color: var(--text-secondary); }

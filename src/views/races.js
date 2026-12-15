@@ -1,8 +1,9 @@
 // The races panel on the dashboard: countdown to the next race, the rest coming up, and past results.
 import '@fontsource-variable/archivo/wdth.css';
-import { store, setRaces, onChange } from '../store.js';
+import { store, setRaces, onChange, toast } from '../store.js';
 import { RACE_DISTANCES, parseTime, formatTime, daysUntil, countdownText, weeksText, splitRaces, resultFor, goalPace } from '../lib/races.js';
 import { newId } from '../lib/plans.js';
+import { predict } from '../lib/predict.js';
 import { today } from '../lib/dates.js';
 import { fmtDate, fmtPace, fmtKm, escapeHtml } from '../lib/format.js';
 
@@ -47,6 +48,12 @@ export function mountRaces(box) {
         ${past.length ? pastHtml(past) : ''}
       </section>`;
 
+    box.querySelectorAll('[data-predict-how]').forEach((l) => l.addEventListener('click', (e) => {
+      e.preventDefault();
+      const how = document.querySelector('#predictions .predict-how');
+      if (how) { how.open = true; how.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      else toast('Worked out from your best recent run with Riegel’s formula. Switch the dashboard to Runs to see the details.', 6000);
+    }));
     box.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', () => openForm(box)));
     box.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openForm(box, store.races.find((r) => r.id === b.dataset.edit))));
   };
@@ -64,7 +71,21 @@ function details(race) {
   const bits = [];
   if (race.distance_km) bits.push(distanceName(race.distance_km));
   if (race.goal_time) bits.push(`Goal ${formatTime(race.goal_time)}${goalPace(race) ? ` (${fmtPace(goalPace(race))})` : ''}`);
-  return bits.length ? `<div class="race-meta">${bits.join(' · ')}</div>` : '';
+  return (bits.length ? `<div class="race-meta">${bits.join(' · ')}</div>` : '') + predictionLine(race);
+}
+
+/** "On track for about 1:52:10, 2:50 faster than your goal" from recent runs. */
+function predictionLine(race) {
+  if (!race.distance_km) return '';
+  const p = predict(race.distance_km, store.activities, today());
+  if (!p) return '';
+  const t = Math.round(p.time / 10) * 10; // a prediction, not a stopwatch: round to 10 s
+  let vs = '';
+  if (race.goal_time) {
+    const diff = race.goal_time - t;
+    vs = Math.abs(diff) < 30 ? ', right on your goal' : diff > 0 ? `, ${formatTime(diff)} faster than your goal` : `, ${formatTime(-diff)} slower than your goal`;
+  }
+  return `<div class="race-predict">On track for about <b>${formatTime(t)}</b>${vs}. <a href="#/" data-predict-how>How?</a></div>`;
 }
 
 const distanceName = (km) => RACE_DISTANCES.find(([v]) => Number(v) === km)?.[1] || `${km} km`;
