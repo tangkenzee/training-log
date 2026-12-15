@@ -90,7 +90,7 @@ export function render(el, [focusId]) {
         ${types.map((t) => `<button data-type="${t.value}" aria-pressed="${f.type === t.value}">${t.label} <span>${t.count}</span></button>`).join('')}
       </div>
       <div class="filter-row">
-        <label class="search"><span class="sr">Search</span><input type="search" id="f-q" placeholder="Search by name…" value="${escapeHtml(f.q)}" /></label>
+        <label class="search"><span class="sr">Search</span><input type="search" id="f-q" placeholder="Search by name or shoe…" value="${escapeHtml(f.q)}" /></label>
         <label><span>When</span><select id="f-period">${opts(periods, f.period)}</select></label>
         <label><span>Distance</span><select id="f-dist">${opts(Object.entries(DIST).map(([k, v]) => [k, v.label]), f.dist)}</select></label>
         <label><span>Feedback</span><select id="f-fb">${opts(Object.entries(FEEDBACK), f.fb)}</select></label>
@@ -126,7 +126,7 @@ export function render(el, [focusId]) {
           <span class="chip">${escapeHtml(typeOf(a))}</span>
           ${view === 'compact' ? flags.slice(0, 2).map((i) => `<span class="chip ${i.kind}" title="${escapeHtml(i.text)}">${ICONS[i.kind]} ${escapeHtml(i.title)}</span>`).join('') : ''}
         </div>
-        <div class="act-meta muted small">${date} · ${a.start_date_local.slice(11, 16)}${a.url ? ' · ' + sourceLink(a) : ''}</div>
+        <div class="act-meta muted small">${date} · ${a.start_date_local.slice(11, 16)}${typeof a.temp === 'number' ? ` · ${Math.round(a.temp)}°C`.replace('-', '−') : ''}${a.gear ? ` · ${ride ? '🚲' : '👟'} ${escapeHtml(a.gear)}` : ''}${a.url ? ' · ' + sourceLink(a) : ''}</div>
         <div class="metrics">${metrics}</div>
         ${view === 'compact' ? '' : feedbackCompact(a.feedback)}
       </div>

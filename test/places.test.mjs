@@ -56,7 +56,7 @@ test('activity filters: type, period, distance, feedback, search, sort', () => {
   const mk = (id, day, km, type = 'Run', fb = []) => ({ id, name: `${type} ${id}`, sport_type: type, start_date: `${day}T07:00:00Z`, start_date_local: `${day}T07:00:00Z`, distance: km * 1000, moving_time: km * 330, total_elevation_gain: km, feedback: { items: fb.map((kind) => ({ kind })) } });
   const acts = [
     mk('a', '2026-12-10', 5.5, 'Run', ['pr']),
-    mk('b', '2026-11-01', 12),
+    { ...mk('b', '2026-11-01', 12), gear: 'Nike Pegasus 40' },
     mk('c', '2025-06-01', 22, 'Run', ['warn']),
     mk('d', '2026-12-12', 8, 'Hike'),
     mk('e', '2026-12-13', 3, 'Ride'),
@@ -73,6 +73,7 @@ test('activity filters: type, period, distance, feedback, search, sort', () => {
   assert.deepEqual(ids({ fb: 'pr' }), ['a']);
   assert.deepEqual(ids({ fb: 'new' }), ['e']);
   assert.deepEqual(ids({ q: 'hike' }), ['d']);
+  assert.deepEqual(ids({ q: 'pegasus' }), ['b']);
   assert.deepEqual(ids({ sort: 'dist' }), ['c', 'b', 'd', 'a', 'e']);
   assert.equal(activeCount({ ...DEFAULT_FILTERS, type: 'Run', q: 'x', sort: 'dist' }), 2);
   assert.equal(totalsOf(acts).distance, 50500);

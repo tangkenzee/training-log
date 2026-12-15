@@ -76,7 +76,7 @@ export function applyFilters(acts, f, { today, newIds = new Set() } = {}) {
       if (f.fb === 'new') return newIds.has(a.id);
       return a.feedback?.items?.some((i) => i.kind === f.fb);
     })
-    .filter((a) => !q || a.name.toLowerCase().includes(q) || typeOf(a).toLowerCase().includes(q))
+    .filter((a) => !q || a.name.toLowerCase().includes(q) || typeOf(a).toLowerCase().includes(q) || (a.gear || '').toLowerCase().includes(q))
     .sort(SORTERS[f.sort] || SORTERS.new);
 }
 
