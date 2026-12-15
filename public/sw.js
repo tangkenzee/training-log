@@ -5,7 +5,7 @@
 //  - Built files (assets/, hashed names never change) and fonts: cache first.
 //  - Demo and map-region data: use the cached copy, refresh it in the background.
 //  - Anything on another site (Google, map tiles) is left alone.
-const CACHE = 'tl-v1';
+const CACHE = 'tl-v2';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest', './icons/icon-192.png'])).then(() => self.skipWaiting()));
@@ -22,8 +22,10 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
 
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then((res) => { if (res.ok) put('./', res.clone()); return res; })
-      .catch(() => caches.match('./', { cacheName: CACHE })));
+    // Each page is saved under its own address (the app itself is './'; privacy.html is separate).
+    const key = url.pathname.endsWith('/index.html') ? new URL('./', url).href : url.origin + url.pathname;
+    e.respondWith(fetch(req).then((res) => { if (res.ok && res.type === 'basic') put(key, res.clone()); return res; })
+      .catch(() => caches.match(key, { cacheName: CACHE }).then((hit) => hit || caches.match('./', { cacheName: CACHE }))));
     return;
   }
   if (url.pathname.includes('/assets/') || url.pathname.includes('/icons/')) {
