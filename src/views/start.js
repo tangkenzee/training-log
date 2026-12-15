@@ -27,7 +27,7 @@ function renderLanding(el) {
         <div class="lp-map" aria-hidden="true"></div>
         <div class="lp-copy">
           <h1 class="lp-title">Every run you’ve ever done, on one map.</h1>
-          <p class="lp-sub">Training Log turns your Strava history into a heatmap of your routes, charts of your training, plans and a year in review. It’s free, and only you can see it.</p>
+          <p class="lp-sub">Training Log turns your Strava history into a heatmap of your routes, charts of your training, race countdowns and a year in review. It’s free, and only you can see it.</p>
           <div class="lp-cta">
             <button class="lp-google" data-act="google" ${googleConfigured() ? '' : 'disabled'}>${GOOGLE_ICON}<span>Continue with Google</span></button>
             <button class="lp-demo" data-act="demo">Try it with sample data</button>
