@@ -15,12 +15,17 @@ in your browser and, if you sign in, in a file in your own Google Drive. The sit
 
 | Page | What it shows |
 | --- | --- |
-| **Dashboard** | This week / month / year at a glance, weekly volume, pace trend, monthly comparison with last year, distance mix, training days and personal bests |
-| **Heatmap** | Every GPS route layered on a sharp vector map (dark, light, streets or satellite), filterable by sport and year, with a list of places you've run |
+| **Dashboard** | This week / month / year at a glance, a yearly distance goal, a countdown to your next race, race time predictions, weekly volume, your latest activity and how worn your shoes are. Turn on *I'm a stat nerd* for pace trends, personal bests and tables |
+| **Heatmap** | Every GPS route layered on a map (satellite by default, or dark, light and streets), filterable by sport and year |
 | **Activities** | Every activity with its route, stats and automatic feedback. Filter by type, date, distance and feedback, sort by distance, time, pace or climbing, and see totals for whatever is filtered |
-| **Plans** | Generates a progressive 5K → marathon plan (about 10% build, cut-back weeks, taper). Every workout is editable, and each run is checked against the plan for that day |
-| **Year in review** | A Strava-Wrapped-style recap: totals and fun equivalents, all routes drawn together, a calendar heatmap, streaks, monthly bars, time-of-day rhythm, highlights, favourite spots and laps, go-to routes, countries and states run in, the year against last year, and a downloadable poster |
+| **Year in review** | A Strava-Wrapped-style recap: totals, fun facts (steps, pizza slices, earliest start, coldest outing…), all routes drawn together, highlights, favourite spots, countries and states, and a downloadable poster. Stat-nerd mode adds calendars, month-by-month charts and comparisons |
+| **How to use** | A step-by-step guide to getting your Strava file and adding a newer one, plus answers to common questions |
 | **Settings** | Account and sync, add a newer export, backup and restore, delete your data |
+| **About** | A note from the developer |
+
+The site can be **installed as a phone app** (Add to Home Screen) and opens offline. Training plans still exist at `#/plans` but are hidden from the menu.
+
+**Race predictions** use Riegel's formula, *T₂ = T₁ × (D₂ ÷ D₁)^1.06*, applied to every run of 3 km or more from the last 12 weeks; the fastest prediction for each distance wins, and a run never predicts more than 4× its own length.
 
 **Automatic feedback** is rule-based (no AI service). It covers personal records and milestones, pace against similar runs, heart-rate efficiency, mileage spikes, easy days run too hard, plan adherence and suspected GPS glitches.
 
