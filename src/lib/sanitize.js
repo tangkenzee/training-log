@@ -79,10 +79,19 @@ export function cleanRace(r) {
   return { id: id(r.id, freshId('race')), name: str(r.name, 80) || 'Race', date: r.date, distance_km: km > 0 ? km : null, goal_time: goal > 0 ? Math.round(goal) : null };
 }
 
+const GROUPS = new Set(['Run', 'Ride', 'Walk', 'All']);
+export function cleanGoal(g) {
+  if (!g || typeof g !== 'object') return null;
+  const year = Math.round(num(g.year)), km = Math.round(num(g.km));
+  if (year < 2000 || year > 2100 || !GROUPS.has(g.group) || km <= 0 || km > 100000) return null;
+  return { id: `goal_${year}_${g.group}`, year, group: g.group, km };
+}
+
 const list = (xs, fn) => (Array.isArray(xs) ? xs.map(fn).filter(Boolean) : []);
 export const cleanActivities = (xs) => list(xs, cleanActivity);
 export const cleanPlans = (xs) => list(xs, cleanPlan);
 export const cleanRaces = (xs) => list(xs, cleanRace);
+export const cleanGoals = (xs) => list(xs, cleanGoal);
 const ids = (xs) => (Array.isArray(xs) ? xs.filter((x) => typeof x === 'string' && ID.test(x)) : []);
 
 /** A whole saved dataset (Drive file, IndexedDB record or demo data). Unknown keys are kept as they are. */
@@ -93,8 +102,10 @@ export function cleanData(d) {
     activities: cleanActivities(d.activities),
     plans: cleanPlans(d.plans),
     races: cleanRaces(d.races),
+    goals: cleanGoals(d.goals),
     meta: d.meta && typeof d.meta === 'object' ? d.meta : {},
     deleted_plans: ids(d.deleted_plans),
     deleted_races: ids(d.deleted_races),
+    deleted_goals: ids(d.deleted_goals),
   };
 }

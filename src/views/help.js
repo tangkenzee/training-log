@@ -68,6 +68,8 @@ export function render(el) {
           ${faq('Nothing happens when I press Continue with Google', 'Your browser may be blocking the Google sign-in window. Allow pop-ups for this site and try again.')}
           ${faq('The top bar says “Sync with Google Drive”', 'For safety, Google sign-in only lasts for one visit. Press it and anything new saves to your Google Drive. Nothing is lost in the meantime.')}
           ${faq('The top bar says “Saved on this device only”', 'You’re using it without an account, so other devices can’t see your runs. To fix that, go to Settings and press <b>Sign in with Google</b>. Your runs move across.')}
+          ${faq('How do I set a yearly goal?', 'On the Dashboard, press <b>Set a goal</b> under “so far this year”. Each sport gets its own goal. The line on the bar shows where you’d be if you spread the distance evenly over the year.')}
+          ${faq('Where do the race predictions come from?', 'Your fastest runs from the last 12 weeks, stretched to other distances with a formula runners have used since the 1970s. Open <b>How is this worked out?</b> under the predictions on the Dashboard for details.')}
           ${faq('I want to start again or remove everything', 'Go to Settings and press <b>Delete my data</b>. If you’re signed in, it also deletes the Training Log file from your Google Drive.')}
         </div>
       </section>

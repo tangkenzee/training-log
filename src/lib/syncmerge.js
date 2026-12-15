@@ -1,12 +1,12 @@
 // Combining two copies of someone's data (this device vs. their Google Drive file).
 import { mergeActivities } from './merge.js';
 
-export const emptyData = () => ({ version: 1, activities: [], plans: [], races: [], meta: {}, updated_at: null });
+export const emptyData = () => ({ version: 1, activities: [], plans: [], races: [], goals: [], meta: {}, updated_at: null });
 
 /**
  * Merge `remote` (Drive) and `local` (this device). Activities are unioned and de-duplicated;
  * plans are unioned by id with this device's version winning (it has the unsynced edits);
- * plans deleted here stay deleted unless they changed elsewhere since. Races work the same way.
+ * plans deleted here stay deleted unless they changed elsewhere since. Races and goals work the same way.
  */
 export function mergeData(remote, local) {
   const r = { ...emptyData(), ...(remote || {}) }, l = { ...emptyData(), ...(local || {}) };
@@ -23,6 +23,7 @@ export function mergeData(remote, local) {
     activities: all.sort((a, b) => a.start_date.localeCompare(b.start_date)),
     plans: byId(r.plans, l.plans, l.deleted_plans),
     races: byId(r.races, l.races, l.deleted_races),
+    goals: byId(r.goals, l.goals, l.deleted_goals),
     meta: { ...newer(r, l).meta, count: all.length },
     updated_at: new Date().toISOString(),
   };

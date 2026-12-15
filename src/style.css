@@ -700,3 +700,15 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .predict-how { margin-top: 16px; font-size: 0.9rem; }
 .predict-how summary { cursor: pointer; font-weight: 700; color: var(--text-secondary); }
 .predict-how p { margin: 8px 0 0; color: var(--text-secondary); }
+
+/* ---- yearly goal (dashboard year tile) ---- */
+.link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--series-1); cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+.goal-set { display: inline-block; margin-top: 8px; font-weight: 700; }
+.goal { margin-top: 10px; }
+.goal-bar { position: relative; height: 10px; border-radius: 99px; background: var(--surface-2); border: 2px solid var(--line); }
+.goal-bar span { display: block; height: 100%; border-radius: 99px; background: var(--sun); }
+.goal-bar i { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--text-primary); border-radius: 1px; }
+.goal-text { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 0.8rem; margin-top: 6px; font-weight: 700; }
+.goal-text .link-btn { font-size: 0.8rem; font-weight: 600; }
+@media (max-width: 560px) { .tile-year { grid-column: 1 / -1; } }

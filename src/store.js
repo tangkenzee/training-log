@@ -12,7 +12,7 @@
 import { idbGet, idbSet, idbDelete } from './lib/localdb.js';
 import { mergeActivities } from './lib/merge.js';
 import { generateFeedback } from './lib/feedback.js';
-import { cleanData, cleanActivities, cleanPlans, cleanRaces } from './lib/sanitize.js';
+import { cleanData, cleanActivities, cleanPlans, cleanRaces, cleanGoals } from './lib/sanitize.js';
 import { mergeData, emptyData } from './lib/syncmerge.js';
 import * as drive from './lib/drive.js';
 
@@ -22,12 +22,12 @@ const DEMO_KEY = 'tl.demo';
 const DATASET = 'dataset';
 
 export const store = {
-  activities: [], meta: {}, plans: [], races: [],
+  activities: [], meta: {}, plans: [], races: [], goals: [],
   mode: 'none', account: null,
   sync: { state: 'idle', at: null, error: null }, // idle | pending | syncing | synced | error | needs-auth
   listeners: new Set(),
 };
-let record = { ...emptyData(), deleted_plans: [], deleted_races: [], remote: null, dirty: false };
+let record = { ...emptyData(), deleted_plans: [], deleted_races: [], deleted_goals: [], remote: null, dirty: false };
 
 export const hasData = () => store.activities.length > 0;
 export const isDemo = () => store.mode === 'demo';
@@ -40,11 +40,12 @@ export function onChange(fn) {
 const emit = () => store.listeners.forEach((fn) => fn());
 
 function apply(rec) {
-  record = { ...emptyData(), deleted_plans: [], deleted_races: [], remote: null, dirty: false, ...cleanData(rec) };
+  record = { ...emptyData(), deleted_plans: [], deleted_races: [], deleted_goals: [], remote: null, dirty: false, ...cleanData(rec) };
   store.activities = [...(record.activities || [])].sort((a, b) => a.start_date.localeCompare(b.start_date));
   store.meta = record.meta || {};
   store.plans = record.plans || [];
   store.races = record.races || [];
+  store.goals = record.goals || [];
 }
 
 async function getJson(url, fallback) {
@@ -59,7 +60,7 @@ export async function loadAll() {
     store.mode = 'demo';
     const base = `${import.meta.env.BASE_URL}demo/`;
     const [a, m, p] = await Promise.all([getJson(base + 'activities.json', {}), getJson(base + 'meta.json', {}), getJson(base + 'plans.json', {})]);
-    apply({ activities: a.activities || [], meta: m, plans: p.plans || [], races: demoRaces() });
+    apply({ activities: a.activities || [], meta: m, plans: p.plans || [], races: demoRaces(), goals: [{ year: Number(new Date().getFullYear()), group: 'Run', km: 1500 }] });
     return;
   }
   const mode = localStorage.getItem(MODE_KEY);
@@ -77,7 +78,7 @@ export async function loadAll() {
 // ---- saving ----------------------------------------------------------------------
 let pushTimer = null;
 async function persist() {
-  record = { ...record, activities: store.activities, meta: store.meta, plans: store.plans, races: store.races, updated_at: new Date().toISOString() };
+  record = { ...record, activities: store.activities, meta: store.meta, plans: store.plans, races: store.races, goals: store.goals, updated_at: new Date().toISOString() };
   if (isDemo()) return;
   if (store.mode === 'none') { localStorage.setItem(MODE_KEY, 'local'); store.mode = 'device'; }
   if (store.mode === 'google') record.dirty = true;
@@ -106,6 +107,17 @@ export function setRaces(races) {
   const ids = new Set(races.map((r) => r.id));
   record.deleted_races = [...new Set([...(record.deleted_races || []), ...store.races.filter((r) => !ids.has(r.id)).map((r) => r.id)])];
   store.races = races;
+  if (isDemo()) { toast('This is demo data, so changes aren’t saved.'); return emit(); }
+  persist().catch((e) => toast(`Couldn't save: ${e.message}`, 6000));
+  emit();
+}
+
+/** Replace yearly goals (saved straight away). */
+export function setGoals(goals) {
+  goals = cleanGoals(goals);
+  const ids = new Set(goals.map((g) => g.id));
+  record.deleted_goals = [...new Set([...(record.deleted_goals || []), ...store.goals.filter((g) => !ids.has(g.id)).map((g) => g.id)])];
+  store.goals = goals;
   if (isDemo()) { toast('This is demo data, so changes aren’t saved.'); return emit(); }
   persist().catch((e) => toast(`Couldn't save: ${e.message}`, 6000));
   emit();
@@ -153,9 +165,9 @@ export function syncNow({ interactive = true } = {}) {
         next.remote = { id: file.id, modifiedTime: file.modifiedTime };
       }
       if (next.dirty || !file) {
-        const { deleted_plans, deleted_races, remote, dirty, ...data } = next;
+        const { deleted_plans, deleted_races, deleted_goals, remote, dirty, ...data } = next;
         const saved = await drive.upload(token, { ...data, version: 1, updated_at: new Date().toISOString() }, file?.id);
-        next = { ...next, remote: { id: saved.id, modifiedTime: saved.modifiedTime }, dirty: false, deleted_plans: [], deleted_races: [] };
+        next = { ...next, remote: { id: saved.id, modifiedTime: saved.modifiedTime }, dirty: false, deleted_plans: [], deleted_races: [], deleted_goals: [] };
       }
       apply(next);
       await idbSet(DATASET, record);
@@ -237,6 +249,7 @@ export async function importFile(file, say = () => {}) {
     incoming = cleanActivities(data.activities);
     if (Array.isArray(data.plans) && data.plans.length) extra.plans = cleanPlans(data.plans);
     if (Array.isArray(data.races) && data.races.length) extra.races = cleanRaces(data.races);
+    if (Array.isArray(data.goals) && data.goals.length) extra.goals = cleanGoals(data.goals);
   } else {
     say('Loading…');
     const { parseArchive } = await import('./lib/archive.js');
@@ -258,6 +271,10 @@ export async function importFile(file, say = () => {}) {
     const ids = new Set(extra.races.map((r) => r.id));
     store.races = [...store.races.filter((r) => !ids.has(r.id)), ...extra.races];
   }
+  if (extra.goals) {
+    const ids = new Set(extra.goals.map((g) => g.id));
+    store.goals = [...store.goals.filter((g) => !ids.has(g.id)), ...extra.goals];
+  }
   for (const a of merged.all) if (!a.feedback) a.feedback = generateFeedback(a, merged.all, store.plans);
   await setImported(merged.all, {
     ...store.meta,
@@ -275,7 +292,7 @@ export async function regenerateFeedback() {
 
 export function downloadBackup() {
   const day = new Date().toISOString().slice(0, 10);
-  downloadFile(`training-log-backup-${day}.json`, JSON.stringify({ activities: store.activities, plans: store.plans, races: store.races, meta: store.meta }));
+  downloadFile(`training-log-backup-${day}.json`, JSON.stringify({ activities: store.activities, plans: store.plans, races: store.races, goals: store.goals, meta: store.meta }));
 }
 
 export function downloadFile(name, content, type = 'application/json') {

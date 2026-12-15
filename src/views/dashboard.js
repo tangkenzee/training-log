@@ -8,6 +8,7 @@ import { feedbackHtml } from './activities.js';
 import { plausibleRun } from '../lib/feedback.js';
 import { isRun, isRide, typeOf } from '../lib/activity-types.js';
 import { mountRaces } from './races.js';
+import { goalTileHtml, bindGoal } from './goal.js';
 import { predict, PREDICT_DISTANCES } from '../lib/predict.js';
 import { formatTime } from '../lib/races.js';
 import { enabled } from '../features.js';
@@ -91,7 +92,7 @@ export function render(el) {
       <div class="tiles">
         <div class="tile"><div class="label">This week</div><div class="value">${fmtNum(thisWeek / 1000, 1)}<small>km</small></div>${delta(thisWeek, lastWeekSame, 'same point last week')}</div>
         <div class="tile"><div class="label">This month</div><div class="value">${fmtNum(thisMonth / 1000, 0)}<small>km</small></div><div class="delta">${inRange(acts, month, day).length} activities</div></div>
-        <div class="tile"><div class="label">${year} so far</div><div class="value">${fmtNum(sumDist(ytdActs) / 1000, 0)}<small>km</small></div>${delta(sumDist(ytdActs), lastYtd, `${year - 1} to date`)}</div>
+        <div class="tile tile-year"><div class="label">${year} so far</div><div class="value">${fmtNum(sumDist(ytdActs) / 1000, 0)}<small>km</small></div>${delta(sumDist(ytdActs), lastYtd, `${year - 1} to date`)}${goalTileHtml(year, group, sumDist(ytdActs) / 1000, day)}</div>
         <div class="tile nerd-only"><div class="label">Activities in ${year}</div><div class="value">${ytdActs.length}</div><div class="delta">${fmtDuration(ytdActs.reduce((s, a) => s + a.moving_time, 0))} moving</div></div>
         <div class="tile nerd-only"><div class="label">Avg ${TREND_KINDS[trendKind].noun} ${trendRide ? 'speed' : 'pace'}, last 30 days</div><div class="value">${!isFinite(avg30k) ? '–' : trendRide ? (3600 / avg30k).toFixed(1) + '<small>km/h</small>' : fmtPace(avg30k, false) + '<small>/km</small>'}</div><div class="delta">${last30k.length} ${TREND_KINDS[trendKind].noun}${last30k.length === 1 ? '' : 's'}</div></div>
       </div>
@@ -144,6 +145,7 @@ export function render(el) {
       ${enabled('review') ? `<p class="muted small dash-more nerd-only">Month-by-month totals, how far you usually go and when you train are in <a href="#/review">Year in review</a>.</p>` : ''}`;
     unmountRaces = mountRaces(el.querySelector('#races'));
     bindNerdSwitch(el);
+    bindGoal(el, year, group, draw);
 
     el.querySelectorAll('[data-group]').forEach((b) => b.addEventListener('click', () => { group = b.dataset.group; localStorage.setItem(GROUP_KEY, group); draw(); }));
     el.querySelectorAll('[data-trend]').forEach((b) => b.addEventListener('click', () => { localStorage.setItem(TREND_KEY, b.dataset.trend); draw(); }));
