@@ -2,6 +2,7 @@ import '@fontsource-variable/nunito';
 import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
 import 'leaflet/dist/leaflet.css';
+import './lib/install.js';
 import { loadAll, store, onChange, hasData, isDemo, syncNow, exitDemo, toast } from './store.js';
 import { escapeHtml } from './lib/format.js';
 import { preloadGoogle } from './lib/drive.js';
@@ -100,3 +101,9 @@ onChange(() => {
 window.addEventListener('hashchange', route);
 window.addEventListener('beforeunload', (e) => { if (store.sync.state === 'syncing') e.preventDefault(); });
 route();
+
+// Offline support and "Add to Home Screen". Only in the built site: in dev it would cache stale code.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const register = () => navigator.serviceWorker.register('./sw.js').catch(() => {});
+  if (document.readyState === 'complete') register(); else window.addEventListener('load', register);
+}

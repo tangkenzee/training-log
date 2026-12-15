@@ -1,6 +1,7 @@
 // "How to use": a plain-words guide, mainly for keeping your runs up to date.
 import { store, isDemo } from '../store.js';
 import { escapeHtml } from '../lib/format.js';
+import { canInstall, isInstalled, onInstallChange, promptInstall } from '../lib/install.js';
 
 const STRAVA_EXPORT_URL = 'https://www.strava.com/athlete/delete_your_account';
 
@@ -56,6 +57,7 @@ export function render(el) {
           <div class="card"><h3>📱 On another phone or computer</h3><p>Open the site there and press <b>Continue with Google</b> with the same Google account. All your runs appear. No need to add the file again.</p></div>
           <div class="card"><h3>🏁 Counting down to a race</h3><p>On the Dashboard, press <b>Add a race</b>. You’ll see the days left, and your time once it’s done.</p></div>
           <div class="card"><h3>🤓 Want more numbers?</h3><p>Turn on <b>I’m a stat nerd</b> at the top of the Dashboard or Year in review for every chart and table.</p></div>
+          <div class="card" id="install"><h3>📲 Put it on your home screen</h3><p data-install-text>On iPhone, open this site in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>. On Android, tap Chrome’s <b>⋮</b> menu, then <b>Add to Home screen</b>. It opens like an app, even offline.</p><button class="btn primary" data-install hidden>Install app</button></div>
           <div class="card"><h3>🔒 Who can see my runs?</h3><p>Only you. They stay in your browser and in one file in your own Google Drive. <a href="privacy.html">Privacy policy</a></p></div>
         </div>
       </section>
@@ -74,6 +76,15 @@ export function render(el) {
         </div>
       </section>
     </div>`;
+
+  const card = el.querySelector('#install'), btn = card.querySelector('[data-install]');
+  const sync = () => {
+    if (isInstalled()) { card.querySelector('[data-install-text]').textContent = 'You’re using the app version. Nice.'; btn.hidden = true; return; }
+    btn.hidden = !canInstall();
+  };
+  btn.addEventListener('click', () => promptInstall().then(sync));
+  sync();
+  return onInstallChange(sync);
 }
 
 const faq = (q, a) => `<details><summary>${q}</summary><p>${a}</p></details>`;
