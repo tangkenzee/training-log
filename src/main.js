@@ -1,13 +1,23 @@
 import '@fontsource-variable/nunito';
 import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
-import 'leaflet/dist/leaflet.css';
 import './lib/install.js';
 import { loadAll, store, onChange, hasData, isDemo, syncNow, exitDemo, toast } from './store.js';
 import { escapeHtml } from './lib/format.js';
 import { preloadGoogle } from './lib/drive.js';
 import * as dashboard from './views/dashboard.js';
-import * as heatmap from './views/heatmap.js';
+// The map (Leaflet + MapLibre) is only downloaded when someone opens the Heatmap.
+const heatmap = {
+  fullBleed: true,
+  render(el, params) {
+    let off = null, gone = false;
+    el.innerHTML = '<div class="loading">Loading the map…</div>';
+    Promise.all([import('./views/heatmap.js'), import('leaflet/dist/leaflet.css')])
+      .then(([m]) => { if (!gone) { el.innerHTML = ''; off = m.render(el, params) || null; } })
+      .catch(() => { if (!gone) el.innerHTML = '<div class="empty">Couldn’t load the map. Check your connection and try again.</div>'; });
+    return () => { gone = true; off?.(); };
+  },
+};
 import * as activities from './views/activities.js';
 import * as plans from './views/plans.js';
 import * as settings from './views/settings.js';
