@@ -588,7 +588,7 @@ button.btn, a.btn { border: 2px solid var(--line); border-radius: 999px; font-we
   box-shadow: 3px 3px 0 var(--hard); transition: transform 0.08s, box-shadow 0.08s; }
 button.btn:hover, a.btn:hover { border-color: var(--line); text-decoration: none; transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--hard); }
 button.btn:active, a.btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--hard); }
-button.btn.primary, a.btn.primary { background: var(--sun); border-color: var(--ink); color: var(--ink); }
+button.btn.primary, a.btn.primary { background: var(--sun); border-color: var(--ink); color: var(--ink); font-weight: 700; }
 button.btn:disabled { transform: none; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { button.btn, a.btn { transition: none; } }
 

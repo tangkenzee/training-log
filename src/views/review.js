@@ -1,5 +1,5 @@
 // "Year in review": a story-style summary of a year of training, plus a shareable poster.
-import { store } from '../store.js';
+import { store, toast } from '../store.js';
 import { yearReview, yearsWithData, routeArt, focusFilter } from '../lib/review.js';
 import { fmtDate, fmtDuration, fmtNum, fmtPace, paceOf, escapeHtml } from '../lib/format.js';
 import { localDate, addDays, weekStart, today } from '../lib/dates.js';
@@ -127,8 +127,11 @@ export function render(el, [yearParam]) {
       </div>
 
       <section class="card rv-share">
-        <div><h2>Share your year</h2><p class="muted small">A poster-sized image (1080×1350) of your year, ready for Instagram or stories.</p></div>
-        <button class="btn primary" id="poster">Download image</button>
+        <div><h2>Share your year</h2><p class="muted small">A poster of your year (1080×1350), ready for Instagram, stories or the group chat.</p></div>
+        <div class="row">
+          ${canShareFiles() ? '<button class="btn primary" id="poster-share">Share image</button>' : ''}
+          <button class="btn${canShareFiles() ? '' : ' primary'}" id="poster">Download image</button>
+        </div>
       </section>
       `}
     </div>
@@ -148,6 +151,7 @@ export function render(el, [yearParam]) {
   el.querySelector('#clock').innerHTML = clockSvg(r.rhythm.hours);
   el.querySelector('#dows').innerHTML = dowSvg(r.rhythm.dows);
   el.querySelector('#poster').addEventListener('click', () => downloadPoster(r, art, soFar));
+  el.querySelector('#poster-share')?.addEventListener('click', () => downloadPoster(r, art, soFar, true));
   bindTips(el);
   fillWhere(el.querySelector('#where-body'), r, year, focus);
 }
@@ -416,7 +420,12 @@ function bindTips(el) {
 }
 
 // ---- poster ------------------------------------------------------------------
-function downloadPoster(r, art, soFar) {
+/** Phones can hand an image straight to Instagram, WhatsApp and so on. */
+function canShareFiles() {
+  try { return !!navigator.canShare?.({ files: [new File([new Uint8Array(1)], 'x.png', { type: 'image/png' })] }); } catch { return false; }
+}
+
+function downloadPoster(r, art, soFar, share = false) {
   const W = 1080, H = 1350, c = document.createElement('canvas');
   c.width = W; c.height = H;
   const x = c.getContext('2d');
@@ -468,10 +477,20 @@ function downloadPoster(r, art, soFar) {
   x.fillStyle = '#6a6a6a'; x.font = font(500, 22);
   x.textAlign = 'right'; x.fillText('Training Log', W - 80, H - 30); x.textAlign = 'left';
 
+  const name = `year-in-review-${r.year}.png`;
+  if (share) {
+    // Built synchronously so the share sheet still counts as a response to the tap (Safari is strict).
+    const bin = atob(c.toDataURL('image/png').split(',')[1]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    navigator.share({ files: [new File([bytes], name, { type: 'image/png' })], title: `My ${r.year} in training` })
+      .catch((e) => { if (e.name !== 'AbortError') toast('Couldn’t open sharing. Use Download image instead.'); });
+    return;
+  }
   c.toBlob((blob) => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `year-in-review-${r.year}.png`;
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }, 'image/png');
