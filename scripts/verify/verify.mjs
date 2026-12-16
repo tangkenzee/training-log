@@ -158,6 +158,19 @@ const journeys = {
     return p;
   },
 
+  async route({ b, url, shot }) {
+    const p = await context(b, PHONE);
+    await p.goto(url); await p.click('.lp-demo'); await p.waitForSelector('.tiles');
+    await p.goto(url + '#/activities'); await p.waitForSelector('[data-map]');
+    await p.click('[data-map]');
+    await p.waitForSelector('.route-dlg .leaflet-interactive');
+    ok(await p.$$eval('.route-dlg .leaflet-interactive', (e) => e.length) >= 3, 'route map should draw the line and start and finish dots');
+    await shot(p, 'route');
+    await p.click('.route-dlg [data-close]');
+    await p.waitForSelector('.route-dlg', { state: 'detached' });
+    return p;
+  },
+
   async share({ b, url, shot }) {
     const p = await context(b, PHONE);
     await p.addInitScript(() => { navigator.canShare = () => true; navigator.share = async (d) => { window.__shared = d.files.map((f) => [f.name, f.type, f.size]); }; });

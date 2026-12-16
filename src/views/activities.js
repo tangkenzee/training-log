@@ -4,6 +4,7 @@ import { localDate, today } from '../lib/dates.js';
 import { fmtKm, fmtPace, fmtDuration, fmtDate, fmtNum, paceOf, escapeHtml } from '../lib/format.js';
 import { DEFAULT_FILTERS, DIST, FEEDBACK, SORTS, periodOptions, typeOptions, applyFilters, activeCount, totalsOf } from '../lib/filters.js';
 import { groupOf, typeOf } from '../lib/activity-types.js';
+import { openRoute } from './route.js';
 
 const ICONS = { pr: '★', good: '✓', warn: '!', info: 'i', summary: '≡' };
 const KIND_LABEL = { pr: 'Record', good: 'Good', warn: 'Caution', info: 'Note', summary: 'Summary' };
@@ -118,7 +119,7 @@ export function render(el, [focusId]) {
       ${a.training_load != null ? `<div><span>Load</span><strong>${a.training_load}</strong></div>` : ''}`;
     const flags = (a.feedback?.items || []).filter((i) => i.kind === 'pr' || i.kind === 'warn');
     return `<article class="act${view === 'compact' ? ' compact' : ''}${a.id === focusId ? ' focus' : ''}" id="a-${escapeHtml(a.id)}">
-      <div class="thumb">${routeSvg(a.polyline)}</div>
+      ${a.polyline ? `<button class="thumb thumb-btn" data-map="${escapeHtml(a.id)}" aria-label="Show the route of ${escapeHtml(a.name)} on a map">${routeSvg(a.polyline)}</button>` : `<div class="thumb">${routeSvg(a.polyline)}</div>`}
       <div class="act-body">
         <div class="act-title">
           <h2 class="act-name">${escapeHtml(a.name)}</h2>
@@ -152,6 +153,10 @@ export function render(el, [focusId]) {
     list.innerHTML = acts.slice(0, shown).map(card).join('') +
       (acts.length > shown ? `<div class="row" style="justify-content:center;margin-top:18px"><button class="btn" id="more">Show ${Math.min(PAGE, acts.length - shown)} more <span class="muted">(${acts.length - shown} left)</span></button></div>` : '');
     list.querySelector('#more')?.addEventListener('click', () => { shown += PAGE; draw(); });
+    list.querySelectorAll('[data-map]').forEach((b) => b.addEventListener('click', () => {
+      const a = all.find((x) => x.id === b.dataset.map);
+      if (a) openRoute(a);
+    }));
   };
   const update = (patch) => { f = { ...f, ...patch }; shown = PAGE; save(); draw(); };
   const clear = () => {
