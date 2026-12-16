@@ -8,12 +8,14 @@
     "build": "vite build",
     "preview": "vite preview",
     "demo": "node scripts/demo-data.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "verify": "vite build && node scripts/verify/verify.mjs"
   },
   "engines": {
     "node": ">=20"
   },
   "devDependencies": {
+    "playwright": "1.63.0",
     "vite": "^8.4.3"
   },
   "dependencies": {

@@ -84,8 +84,11 @@ npm run dev     # http://localhost:5173
 ```
 
 ```bash
-npm test
+npm test        # logic tests, plus repo rules (escaping, CSP, no personal data)
+npm run verify  # builds, then drives every user journey in a real browser; proof in verify-artifacts/
 ```
+
+Working with a coding agent? [AGENTS.md](AGENTS.md) has the commands, the rules and what enforces each.
 
 ```bash
 npm run build

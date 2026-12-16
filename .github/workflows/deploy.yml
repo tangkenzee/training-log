@@ -1,7 +1,8 @@
 name: Test & deploy
 
 # The site is fully static: everyone's data lives in their own browser and Google Drive,
-# so there's nothing to sync here. This just tests, builds and publishes to GitHub Pages.
+# so there's nothing to sync here. This tests, builds, drives the built site in a browser,
+# and publishes to GitHub Pages only if all of that passes.
 on:
   push:
     branches: [main]
@@ -32,6 +33,18 @@ jobs:
       - run: npm test
 
       - run: npm run build
+
+      # Drive the built site in a real browser, the way a person would (see AGENTS.md).
+      - run: npx playwright install --with-deps chromium
+
+      - run: node scripts/verify/verify.mjs
+
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-artifacts
+          path: verify-artifacts/
+          retention-days: 14
 
       - uses: actions/upload-pages-artifact@v3
         with:
