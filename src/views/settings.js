@@ -1,6 +1,6 @@
 // Account, sync and data management. There is no server: data lives in this browser and,
 // when signed in, in a file in the person's own Google Drive.
-import { nerdSwitchHtml, bindNerdSwitch } from '../lib/prefs.js';
+import { nerdSwitchHtml, bindNerdSwitch, THEMES, getTheme, setTheme } from '../lib/prefs.js';
 import { store, toast, isDemo, importFile, downloadBackup, signIn, signOut, syncNow, deleteAllData, regenerateFeedback, exitDemo } from '../store.js';
 import { googleConfigured, FILE_NAME } from '../lib/drive.js';
 import { localDate } from '../lib/dates.js';
@@ -15,8 +15,10 @@ export function render(el) {
 
   if (isDemo()) {
     el.innerHTML = `<div class="page-head"><div><h1>Settings</h1></div></div>
-      <section class="card"><p>You're looking at demo data. Nothing here is saved.</p><button class="btn primary" id="exit">Use my own Strava data</button></section>`;
+      <section class="card"><p>You're looking at demo data. Nothing here is saved.</p><button class="btn primary" id="exit">Use my own Strava data</button></section>
+      ${displayHtml()}`;
     el.querySelector('#exit').addEventListener('click', exitDemo);
+    bindDisplay(el);
     return;
   }
 
@@ -46,10 +48,7 @@ export function render(el) {
           <p id="signin-status" class="small"></p>`}
       </section>
 
-      <section class="card">
-        <div class="card-head"><div><h2>Display</h2></div></div>
-        ${nerdSwitchHtml('Show every chart, table and extra number on the dashboard and in Year in review.')}
-      </section>
+      ${displayHtml()}
 
       <section class="card">
         <div class="card-head"><div><h2>Your data</h2></div></div>
@@ -82,7 +81,7 @@ export function render(el) {
       </section>
     </div>`;
 
-  bindNerdSwitch(el);
+  bindDisplay(el);
   el.querySelector('#sync')?.addEventListener('click', async (e) => {
     e.target.disabled = true;
     try { await syncNow(); toast('Synced with Google Drive.'); render(el); } catch (err) { toast(err.message, 6000); e.target.disabled = false; }
@@ -122,4 +121,23 @@ export function render(el) {
     if (!confirm(`Delete all your activities and plans${google ? ', including the file in your Google Drive' : ''}? This can't be undone.`)) return;
     try { await deleteAllData(); } catch (err) { toast(err.message, 6000); }
   });
+}
+
+function displayHtml() {
+  return `
+      <section class="card">
+        <div class="card-head"><div><h2>Display</h2></div></div>
+        ${nerdSwitchHtml('Show every chart, table and extra number on the dashboard and in Year in review.')}
+        <div class="seg theme-seg" role="group" aria-label="Colour theme">
+          ${Object.entries(THEMES).map(([k, label]) => `<button data-theme-pick="${k}" aria-pressed="${k === getTheme()}">${label}</button>`).join('')}
+        </div>
+      </section>`;
+}
+
+function bindDisplay(el) {
+  bindNerdSwitch(el);
+  el.querySelectorAll('[data-theme-pick]').forEach((b) => b.addEventListener('click', () => {
+    setTheme(b.dataset.themePick);
+    el.querySelectorAll('[data-theme-pick]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
 }

@@ -121,6 +121,21 @@ const journeys = {
     return p;
   },
 
+  async theme({ b, url, shot }) {
+    const p = await context(b);
+    await p.goto(url); await p.click('.lp-demo'); await p.waitForSelector('.tiles');
+    const bg = () => p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+    await p.goto(url + '#/settings'); await p.click('[data-theme-pick=light]');
+    const light = await bg();
+    await p.click('[data-theme-pick=dark]');
+    const dark = await bg();
+    ok(light !== dark, 'picking light or dark does not change the page colours');
+    await p.reload(); await p.waitForSelector('[data-theme-pick=dark][aria-pressed=true]');
+    ok(await bg() === dark, 'theme choice is forgotten after reload');
+    await p.goto(url + '#/'); await p.waitForSelector('.tiles');
+    await shot(p, 'dashboard-dark');
+    return p;
+  },
   async goal({ b, url, shot }) {
     const p = await context(b);
     await p.goto(url); await p.click('.lp-demo'); await p.waitForSelector('.tiles');

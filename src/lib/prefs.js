@@ -12,6 +12,18 @@ export function setNerd(on) {
 /** Mirror preferences onto <body> so CSS can show or hide the extra detail. */
 export function applyPrefs() {
   document.body.classList.toggle('nerd', isNerd());
+  const t = getTheme();
+  if (t === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = t;
+}
+
+const THEME_KEY = 'tl.theme';
+export const THEMES = { auto: 'Match my device', light: 'Light', dark: 'Dark' };
+/** Colour theme: follow the device, or always light or dark. */
+export const getTheme = () => (THEMES[localStorage.getItem(THEME_KEY)] ? localStorage.getItem(THEME_KEY) : 'auto');
+export function setTheme(t) {
+  localStorage.setItem(THEME_KEY, THEMES[t] ? t : 'auto');
+  applyPrefs();
 }
 
 /** A labelled on/off switch for stat nerd mode. Bind it with bindNerdSwitch. */
