@@ -1,5 +1,5 @@
 // Races someone has signed up for: countdowns before, results after.
-import { daysBetween, localDate } from './dates.js';
+import { addDays, daysBetween, localDate } from './dates.js';
 
 export const RACE_DISTANCES = [
   ['5', '5K'], ['10', '10K'], ['21.1', 'Half marathon'], ['42.2', 'Marathon'],
@@ -58,4 +58,34 @@ export function resultFor(race, activities) {
 /** Seconds per km needed to hit the goal, or null. */
 export function goalPace(race) {
   return race.goal_time && race.distance_km ? race.goal_time / race.distance_km : null;
+}
+
+/**
+ * How a finished race went: the activity, its time, and how that compares with the goal and with
+ * what recent runs predicted the day before. GPS distances wander (a 10K often reads 10.1 km),
+ * so comparisons use the time scaled to the race distance with Riegel's formula.
+ * @returns {null | { activity, time, km, equivalent, vsGoal, predicted, vsPredicted }}
+ *   vsGoal / vsPredicted are seconds, positive = faster than the goal / prediction.
+ */
+export function raceReport(race, activities, predictFn) {
+  const a = resultFor(race, activities);
+  if (!a || !a.moving_time) return null;
+  const km = a.distance / 1000;
+  const equivalent = race.distance_km ? a.moving_time * (race.distance_km / km) ** 1.06 : a.moving_time;
+  const before = activities.filter((x) => localDate(x) < race.date);
+  const p = race.distance_km && predictFn ? predictFn(race.distance_km, before, addDays(race.date, -1)) : null;
+  return {
+    activity: a,
+    time: a.moving_time,
+    km,
+    equivalent,
+    vsGoal: race.goal_time ? race.goal_time - equivalent : null,
+    predicted: p ? p.time : null,
+    vsPredicted: p ? p.time - equivalent : null,
+  };
+}
+
+/** The most recent past race with a result, if it was in the last `days` days. */
+export function latestResult(races, activities, day, days = 14) {
+  return splitRaces(races, day).past.find((r) => daysBetween(r.date, day) <= days && resultFor(r, activities)) || null;
 }

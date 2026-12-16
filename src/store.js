@@ -64,7 +64,7 @@ export async function loadAll() {
     store.mode = 'demo';
     const base = `${import.meta.env.BASE_URL}demo/`;
     const [a, m, p] = await Promise.all([getJson(base + 'activities.json', {}), getJson(base + 'meta.json', {}), getJson(base + 'plans.json', {})]);
-    apply({ activities: demoGear(a.activities || []), meta: m, plans: p.plans || [], gear: [{ name: 'Pegasus 40', retired: true }], races: demoRaces(), goals: [{ year: Number(new Date().getFullYear()), group: 'Run', km: 1500 }] });
+    apply({ activities: demoGear(a.activities || []), meta: m, plans: p.plans || [], gear: [{ name: 'Pegasus 40', retired: true }], races: demoRaces(a.activities || []), goals: [{ year: Number(new Date().getFullYear()), group: 'Run', km: 1500 }] });
     return;
   }
   const mode = localStorage.getItem(MODE_KEY);
@@ -119,12 +119,15 @@ function demoGear(acts) {
 }
 
 /** Sample races for the demo, placed relative to today so the countdown always means something. */
-function demoRaces() {
+function demoRaces(acts) {
   const day = new Date();
+  // A finished race on the day of the latest ~10 km demo run, so the result card has something to show.
+  const tenK = acts.filter((x) => x.sport_type === 'Run' && x.distance >= 9500 && x.distance <= 10800).at(-1);
   const at = (n) => new Date(day.getFullYear(), day.getMonth(), day.getDate() + n).toLocaleDateString('en-CA');
   return [
     { id: 'race_demo1', name: 'Riverside Half Marathon', date: at(45), distance_km: 21.1, goal_time: 6300 },
     { id: 'race_demo2', name: 'Parkrun', date: at(4), distance_km: 5, goal_time: null },
+    ...(tenK ? [{ id: 'race_demo3', name: 'Harbour 10K', date: (tenK.start_date_local || tenK.start_date).slice(0, 10), distance_km: 10, goal_time: Math.round((tenK.moving_time * (10000 / tenK.distance) ** 1.06) / 60) * 60 + 60 }] : []),
   ];
 }
 

@@ -50,3 +50,23 @@ test('races merge across devices like plans', () => {
   assert.deepEqual(m.races.map((r) => `${r.id}:${r.name}`).sort(), ['r1:Renamed', 'r3:Other device']);
   assert.deepEqual(mergeData({ activities: [] }, { activities: [] }).races, []);
 });
+
+test('race report: time, goal and prediction, fair to GPS distance', async () => {
+  const { raceReport, latestResult } = await import('../src/lib/races.js');
+  const { predict } = await import('../src/lib/predict.js');
+  const run = (day, km, sec) => ({ id: day + km, sport_type: 'Run', start_date: `${day}T07:00:00Z`, start_date_local: `${day}T07:00:00Z`, distance: km * 1000, moving_time: sec });
+  const acts = [run('2026-11-20', 5, 1500), run('2026-12-06', 10.1, 2900), run('2026-12-06', 2, 700)];
+  const race = { id: 'r', name: 'Harbour 10K', date: '2026-12-06', distance_km: 10, goal_time: 3000 };
+  const r = raceReport(race, acts, predict);
+  assert.equal(r.activity.distance, 10100, 'the run closest to 10 km, not the warm-up');
+  assert.equal(r.time, 2900);
+  assert.ok(Math.abs(r.equivalent - 2900 * (10 / 10.1) ** 1.06) < 1e-6);
+  assert.ok(r.vsGoal > 100 && r.vsGoal < 140, `beat the goal by ~2 min, got ${r.vsGoal}`);
+  assert.equal(Math.round(r.predicted), 3127, 'predicted from the 25:00 5K, not from race day itself');
+  assert.ok(r.vsPredicted > 0);
+  assert.equal(raceReport({ ...race, date: '2026-12-07' }, acts, predict), null, 'no run that day');
+  assert.equal(raceReport({ ...race, goal_time: null, distance_km: null }, acts, predict).vsGoal, null);
+  assert.equal(latestResult([race], acts, '2026-12-16').id, 'r');
+  assert.equal(latestResult([race], acts, '2026-12-25'), null, 'older than two weeks');
+  assert.equal(latestResult([{ ...race, date: '2026-12-20' }], acts, '2026-12-16'), null, 'not run yet');
+});

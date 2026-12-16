@@ -1,10 +1,10 @@
 // The races panel on the dashboard: countdown to the next race, the rest coming up, and past results.
 import '@fontsource-variable/archivo/wdth.css';
 import { store, setRaces, onChange, toast } from '../store.js';
-import { RACE_DISTANCES, parseTime, formatTime, daysUntil, countdownText, weeksText, splitRaces, resultFor, goalPace } from '../lib/races.js';
+import { RACE_DISTANCES, parseTime, formatTime, daysUntil, countdownText, weeksText, splitRaces, resultFor, goalPace, raceReport, latestResult } from '../lib/races.js';
 import { newId } from '../lib/plans.js';
 import { predict } from '../lib/predict.js';
-import { today } from '../lib/dates.js';
+import { today, daysBetween } from '../lib/dates.js';
 import { fmtDate, fmtPace, fmtKm, escapeHtml } from '../lib/format.js';
 
 const longDate = (day) => fmtDate(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -17,8 +17,10 @@ export function mountRaces(box) {
     const { upcoming, past } = splitRaces(store.races, day);
     const [next, ...later] = upcoming;
 
+    const result = resultHtml(latestResult(store.races, store.activities, day), day);
     box.innerHTML = next ? `
       <section class="card races">
+        ${result}
         <div class="race-next">
           <div class="race-count" aria-label="${escapeHtml(countdownText(daysUntil(next, day)))} to go">
             ${countdown(daysUntil(next, day))}
@@ -43,6 +45,7 @@ export function mountRaces(box) {
         ${past.length ? pastHtml(past) : ''}
       </section>` : `
       <section class="card races races-empty">
+        ${result}
         <p>Signed up for a race? 🏁 Add it and we’ll count down the days with you.</p>
         <button class="btn primary" data-add>Add a race</button>
         ${past.length ? pastHtml(past) : ''}
@@ -59,6 +62,34 @@ export function mountRaces(box) {
   };
   draw();
   return onChange(draw);
+}
+
+/** For two weeks after a race: your time, and how it went against the goal and the prediction. */
+function resultHtml(race, day) {
+  if (!race) return '';
+  const r = raceReport(race, store.activities, predict);
+  if (!r) return '';
+  const ago = daysBetween(race.date, day);
+  const when = ago === 1 ? 'yesterday' : ago < 7 ? fmtDate(race.date, { weekday: 'long' }) : fmtDate(race.date, { day: 'numeric', month: 'short' });
+  const t = (sec) => formatTime(Math.abs(sec));
+  const close = (sec) => Math.abs(sec) < 10;
+  const lines = [];
+  if (r.vsGoal != null) lines.push(close(r.vsGoal) ? `<span class="race-chip hit">Right on your ${formatTime(race.goal_time)} goal 🎯</span>`
+    : r.vsGoal > 0 ? `<span class="race-chip hit">Goal smashed by ${t(r.vsGoal)} 🎉</span>`
+    : `<span class="race-chip">${t(r.vsGoal)} off your ${formatTime(race.goal_time)} goal</span>`);
+  if (r.vsPredicted != null) lines.push(close(r.vsPredicted) ? `<span class="race-chip">Exactly as predicted</span>`
+    : r.vsPredicted > 0 ? `<span class="race-chip hit">${t(r.vsPredicted)} faster than predicted</span>`
+    : `<span class="race-chip">Predicted ${formatTime(Math.round(r.predicted / 10) * 10)}</span>`);
+  const hit = (r.vsGoal ?? r.vsPredicted ?? 0) > 0;
+  return `<div class="race-result${hit ? ' good' : ''}">
+    <div class="race-medal" aria-hidden="true">${hit ? '🏅' : '🏁'}</div>
+    <div class="race-result-body">
+      <div class="muted small">${escapeHtml(race.name)} · ${when}</div>
+      <h2>You ran ${formatTime(r.time)}${ago <= 2 && hit ? '. Nice!' : ''}</h2>
+      <div class="muted small">${fmtKm(r.activity.distance)} · ${fmtPace(r.time / r.km)}</div>
+      ${lines.length ? `<div class="race-chips">${lines.join('')}</div>` : ''}
+    </div>
+  </div>`;
 }
 
 function countdown(days) {
