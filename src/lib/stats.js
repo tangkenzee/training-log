@@ -63,3 +63,14 @@ export function biggestWeek(acts) {
   for (const [w, d] of m) if (!best || d > best.distance) best = { week: w, distance: d };
   return best;
 }
+
+// Weeks in a row (Mon–Sun) with at least one activity. This week counts once
+// it has one; until then the streak is still alive from last week.
+export function weekStreak(acts, day) {
+  const weeks = new Set(acts.map((a) => weekStart(localDate(a))));
+  let wk = weekStart(day);
+  if (!weeks.has(wk)) wk = addDays(wk, -7);
+  let n = 0;
+  while (weeks.has(wk)) { n++; wk = addDays(wk, -7); }
+  return n;
+}

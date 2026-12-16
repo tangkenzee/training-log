@@ -757,3 +757,5 @@ p a:not(.btn), li a:not(.btn):not(.race-row), .dash-more a, .about-foot a { text
 .race-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .race-chip { font-size: 0.8rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface-2); }
 .race-chip.hit { background: var(--sun); color: var(--ink); border-color: var(--ink); }
+
+.streak { margin-top: 6px; font-size: 0.82rem; font-weight: 600; color: var(--accent-ink, var(--text)); }

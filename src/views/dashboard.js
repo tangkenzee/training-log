@@ -1,6 +1,6 @@
 import { store, isDemo } from '../store.js';
 import { makeChart, theme, barStyle, lineStyle, alpha } from '../lib/charts.js';
-import { filterGroup, weeklyTotals, rollingMedian, personalBests, biggestWeek, inRange, sumDist } from '../lib/stats.js';
+import { filterGroup, weeklyTotals, rollingMedian, personalBests, biggestWeek, inRange, sumDist, weekStreak } from '../lib/stats.js';
 import { addDays, localDate, today, weekStart, daysBetween } from '../lib/dates.js';
 import { fmtKm, fmtPace, fmtDuration, fmtDate, fmtNum, paceOf, escapeHtml } from '../lib/format.js';
 import { groupOf } from '../lib/activity-types.js';
@@ -24,6 +24,12 @@ const STALE_KEY = 'tl.staleUntil';
  * The Strava file is a snapshot, so the dashboard slowly goes out of date. After 10 days with
  * nothing new, say so (instead of a puzzling "0 km this week") and point to how to update.
  */
+function streakHtml(n, doneThisWeek) {
+  if (n < 2) return '';
+  const tip = doneThisWeek ? `${n} weeks in a row with at least one activity` : `${n} weeks in a row. Get out this week to keep it going`;
+  return `<div class="streak" title="${tip}">🔥 ${n}-week streak${doneThisWeek ? '' : ' · keep it going'}</div>`;
+}
+
 function staleHtml(day) {
   if (isDemo() || !store.activities.length) return '';
   const last = localDate(store.activities.at(-1));
@@ -109,7 +115,7 @@ export function render(el) {
       <div id="races"></div>
 
       <div class="tiles">
-        <div class="tile"><div class="label">This week</div><div class="value">${fmtNum(thisWeek / 1000, 1)}<small>km</small></div>${delta(thisWeek, lastWeekSame, 'same point last week')}</div>
+        <div class="tile"><div class="label">This week</div><div class="value">${fmtNum(thisWeek / 1000, 1)}<small>km</small></div>${delta(thisWeek, lastWeekSame, 'same point last week')}${streakHtml(weekStreak(acts, day), thisWeek > 0)}</div>
         <div class="tile"><div class="label">This month</div><div class="value">${fmtNum(thisMonth / 1000, 0)}<small>km</small></div><div class="delta">${inRange(acts, month, day).length} activities</div></div>
         <div class="tile tile-year"><div class="label">${year} so far</div><div class="value">${fmtNum(sumDist(ytdActs) / 1000, 0)}<small>km</small></div>${delta(sumDist(ytdActs), lastYtd, `${year - 1} to date`)}${goalTileHtml(year, group, sumDist(ytdActs) / 1000, day)}</div>
         <div class="tile nerd-only"><div class="label">Activities in ${year}</div><div class="value">${ytdActs.length}</div><div class="delta">${fmtDuration(ytdActs.reduce((s, a) => s + a.moving_time, 0))} moving</div></div>

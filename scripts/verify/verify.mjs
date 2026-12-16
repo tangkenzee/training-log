@@ -92,6 +92,7 @@ const journeys = {
     await p.goto(url); await p.click('.lp-demo'); await p.waitForSelector('.tiles');
     ok(/demo data/i.test(await text(p, '#banner')), 'demo banner missing');
     ok(/You ran/.test(await text(p, '.race-result')), 'race day result card missing in demo');
+    ok(/week streak/.test(await text(p, '.streak')), 'weekly streak missing in demo');
     for (const sel of ['#races .race-num', '#predictions .predict', '.goal-bar', '.gear-card .gear']) ok(await p.$(sel), `dashboard is missing ${sel}`);
     await shot(p, 'dashboard', true);
     for (const r of ['activities', 'review', 'help', 'settings', 'about']) {
